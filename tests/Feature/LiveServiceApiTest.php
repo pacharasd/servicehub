@@ -346,7 +346,7 @@ class LiveServiceApiTest extends TestCase
         foreach (array_keys(ServiceCatalog::ACTIVITIES) as $module) {
             $this->getJson('/api/activities/'.$module)->assertOk();
             $this->postJson('/api/activities/'.$module, [])->assertForbidden();
-            $this->get('/api/activities/'.$module.'/export')->assertForbidden();
+            $this->get('/api/activities/'.$module.'/export')->assertOk();
         }
         $this->getJson('/api/audit-logs')->assertForbidden();
     }

@@ -27,7 +27,7 @@ class UserProfileTest extends TestCase
             'is_active' => true,
             'auth_version' => 1,
         ]);
-        $user->assignRole('staff');
+        $user->assignRole('viewer');
 
         return $user;
     }
@@ -55,7 +55,7 @@ class UserProfileTest extends TestCase
             ->assertJsonPath('data.id', $user->id)
             ->assertJsonPath('data.username', 'staff_test')
             ->assertJsonPath('data.name', 'เจ้าหน้าที่ ทดสอบ')
-            ->assertJsonPath('data.roles', ['staff'])
+            ->assertJsonPath('data.roles', ['viewer'])
             ->assertJsonPath('data.is_active', true);
     }
 

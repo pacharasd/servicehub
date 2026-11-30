@@ -119,22 +119,16 @@ export function dateRangeText(from, to) {
  * แมปชื่อบทบาทภาษาไทยแบบทางการ
  */
 export const roleNameMap = {
-  'super-admin': 'ผู้ดูแลระบบสูงสุด',
-  admin: 'ผู้ดูแลระบบ',
-  staff: 'เจ้าหน้าที่',
+  'super-admin': 'ผู้แก้ไขข้อมูล',
   viewer: 'ผู้ดูข้อมูล',
-  auditor: 'ผู้ตรวจสอบระบบ',
 };
 
 /**
  * แมปชื่อบทบาทภาษาไทยแบบกระชับ (สำหรับป้าย Badge)
  */
 export const roleThai = {
-  'super-admin': 'ผู้ดูแลสูงสุด',
-  admin: 'ผู้ดูแลระบบ',
-  staff: 'เจ้าหน้าที่',
+  'super-admin': 'ผู้แก้ไขข้อมูล',
   viewer: 'ผู้ดูข้อมูล',
-  auditor: 'ผู้ตรวจสอบ',
 };
 
 /**
@@ -142,10 +136,7 @@ export const roleThai = {
  */
 export const roleBadgeColors = {
   'super-admin': 'bg-[#fef2e8] text-[#b25d1a] border-[#f9d4b4]',
-  admin: 'bg-[#e8f0fe] text-[#2756b8] border-[#c3d3f9]',
-  staff: 'bg-[#eef7f2] text-[#156e3a] border-[#b7e4ce]',
   viewer: 'bg-[#f3f0fb] text-[#5a469b] border-[#cdc5ef]',
-  auditor: 'bg-[#fff4e8] text-[#966020] border-[#f5d9a8]',
 };
 
 /**
@@ -153,10 +144,7 @@ export const roleBadgeColors = {
  */
 export const roleBadgeMap = {
   'super-admin': 'border-red-200 bg-red-50 text-red-700',
-  admin: 'border-amber-200 bg-amber-50 text-amber-700',
-  staff: 'border-teal-200 bg-teal-50 text-teal-800',
   viewer: 'border-gray-200 bg-gray-50 text-gray-700',
-  auditor: 'border-blue-200 bg-blue-50 text-blue-700',
 };
 
 /**

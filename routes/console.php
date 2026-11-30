@@ -53,7 +53,7 @@ Artisan::command('servicehub:admin:create', function () {
 
 Artisan::command('servicehub:admin:recover {username}', function () {
     $user = User::where('username', mb_strtolower((string) $this->argument('username')))->first();
-    if (! $user || ! $user->hasAnyRole(['super-admin', 'admin'])) {
+    if (! $user || ! $user->hasRole('super-admin')) {
         $this->error('Administrator account not found.');
 
         return 1;

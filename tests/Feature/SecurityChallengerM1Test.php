@@ -177,7 +177,7 @@ class SecurityChallengerM1Test extends TestCase
 
         $response = $this->actingAsUser($superAdmin)->putJson("/api/users/{$superAdmin->id}", [
             'name' => $superAdmin->name,
-            'role' => 'admin',
+            'role' => 'viewer',
         ]);
 
         $response->assertStatus(422);
@@ -195,7 +195,7 @@ class SecurityChallengerM1Test extends TestCase
     {
         $admin = $this->createAdmin();
 
-        foreach (['staff', 'viewer', 'auditor'] as $demotedRole) {
+        foreach (['viewer'] as $demotedRole) {
             $response = $this->actingAsUser($admin)->putJson("/api/users/{$admin->id}", [
                 'name' => $admin->name,
                 'role' => $demotedRole,
@@ -335,7 +335,7 @@ class SecurityChallengerM1Test extends TestCase
             'name' => 'ผู้ใช้ทดสอบ ออดิท',
             'username' => 'audit_test_usr',
             'password' => $secretKey,
-            'role' => 'staff',
+            'role' => 'viewer',
         ])->assertStatus(201);
 
         $created = User::where('username', 'audit_test_usr')->firstOrFail();
@@ -374,7 +374,7 @@ class SecurityChallengerM1Test extends TestCase
 
         $response = $this->actingAsUser($admin)->putJson("/api/users/{$target->id}", [
             'name' => 'ชื่อที่ถูกแก้ไขถูกต้อง',
-            'role' => 'staff',
+            'role' => 'viewer',
             'is_active' => false,
             'auth_version' => 9999,
             'password' => 'InjectedPassword@123',

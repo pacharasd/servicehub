@@ -267,7 +267,7 @@ export function topbar(breadcrumbs = []) {
   const user = window.serviceHubUser || {};
   const initial = (user.name || user.username || 'U').slice(0, 1).toUpperCase();
   const initials = (user.name || user.username || 'U').slice(0, 2).toUpperCase();
-  const primaryRole = (user.roles || [])[0] || 'staff';
+  const primaryRole = (user.roles || [])[0] || 'viewer';
 
   return `
     <header role="banner" class="app-header sticky top-0 z-30 flex h-14 lg:h-16 w-full max-w-full min-w-0 items-center justify-between border-b border-line bg-[#FFFFFF] px-4 sm:px-6">

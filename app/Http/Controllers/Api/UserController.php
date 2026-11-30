@@ -89,7 +89,7 @@ class UserController extends Controller
         $summary = [
             'total_accounts' => User::count(),
             'active_users' => User::where('is_active', true)->count(),
-            'administrators' => User::role(['super-admin', 'admin'])->count(),
+            'administrators' => User::role('super-admin')->count(),
         ];
 
         return response()->json([
@@ -218,8 +218,8 @@ class UserController extends Controller
             ]);
         }
 
-        if ($user->hasRole(['super-admin', 'admin'])
-            && User::role(['super-admin', 'admin'])->whereKeyNot($user->id)->doesntExist()) {
+        if ($user->hasRole('super-admin')
+            && User::role('super-admin')->whereKeyNot($user->id)->doesntExist()) {
             throw ValidationException::withMessages([
                 'user' => ['ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้'],
             ]);

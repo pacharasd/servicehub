@@ -83,7 +83,7 @@ class UserManagementScenarioTest extends TestCase
             'name' => 'สมชาย เก่งกล้า',
             'username' => 'somchai.k',
             'password' => 'StaffPassword@2026',
-            'role' => 'staff',
+            'role' => 'viewer',
         ]);
 
         $createResponse->assertStatus(201)
@@ -94,14 +94,14 @@ class UserManagementScenarioTest extends TestCase
         $this->assertNotNull($employeeId);
 
         // 2. Directory Verification: User listed in directory
-        $listResponse = $this->actingAsUser($admin)->getJson('/api/users?q=somchai.k&role=staff');
+        $listResponse = $this->actingAsUser($admin)->getJson('/api/users?q=somchai.k&role=viewer');
         $listResponse->assertOk();
 
         $items = collect($listResponse->json('data'));
         $found = $items->firstWhere('username', 'somchai.k');
         $this->assertNotNull($found);
         $this->assertTrue($found['is_active']);
-        $this->assertContains('staff', $found['roles']);
+        $this->assertContains('viewer', $found['roles']);
 
         // 3. KPI Summary cards reflect incremented counts
         $summary = $listResponse->json('summary');
@@ -111,7 +111,7 @@ class UserManagementScenarioTest extends TestCase
         // 4. Update employee title
         $updateResponse = $this->actingAsUser($admin)->putJson("/api/users/{$employeeId}", [
             'name' => 'สมชาย เก่งกล้า (หัวหน้าชุดงาน)',
-            'role' => 'staff',
+            'role' => 'viewer',
         ]);
         $updateResponse->assertOk()
             ->assertJsonPath('data.name', 'สมชาย เก่งกล้า (หัวหน้าชุดงาน)');
@@ -264,7 +264,7 @@ class UserManagementScenarioTest extends TestCase
         // 3 & 4. Attempt self-demotion
         $demoteResponse = $this->actingAsUser($superAdmin)->putJson("/api/users/{$superAdmin->id}", [
             'name' => $superAdmin->name,
-            'role' => 'staff',
+            'role' => 'viewer',
         ]);
 
         $demoteResponse->assertStatus(422);
@@ -364,8 +364,8 @@ class UserManagementScenarioTest extends TestCase
         // 1. Unauthenticated guest attempts
         $endpoints = [
             ['GET', '/api/users', []],
-            ['POST', '/api/users', ['name' => 'A', 'username' => 'usr_a', 'password' => 'Pass1234!', 'role' => 'staff']],
-            ['PUT', "/api/users/{$targetUser->id}", ['name' => 'B', 'role' => 'staff']],
+            ['POST', '/api/users', ['name' => 'A', 'username' => 'usr_a', 'password' => 'Pass1234!', 'role' => 'viewer']],
+            ['PUT', "/api/users/{$targetUser->id}", ['name' => 'B', 'role' => 'viewer']],
             ['PATCH', "/api/users/{$targetUser->id}/status", ['is_active' => false]],
             ['POST', "/api/users/{$targetUser->id}/reset-password", ['password' => 'Pass1234!']],
             ['GET', '/api/roles', []],
@@ -409,8 +409,8 @@ class UserManagementScenarioTest extends TestCase
         $viewer = User::factory()->create(['username' => 'unauth_viewer', 'is_active' => true, 'auth_version' => 0]);
         $viewer->assignRole(Role::findOrCreate('viewer', 'web'));
 
-        $this->actingAsUser($viewer)->postJson('/api/users', ['name' => 'C', 'username' => 'usr_c', 'password' => 'Pass1234!', 'role' => 'staff'])->assertStatus(403);
-        $this->actingAsUser($viewer)->putJson("/api/users/{$targetUser->id}", ['name' => 'C', 'role' => 'staff'])->assertStatus(403);
+        $this->actingAsUser($viewer)->postJson('/api/users', ['name' => 'C', 'username' => 'usr_c', 'password' => 'Pass1234!', 'role' => 'viewer'])->assertStatus(403);
+        $this->actingAsUser($viewer)->putJson("/api/users/{$targetUser->id}", ['name' => 'C', 'role' => 'viewer'])->assertStatus(403);
         $this->actingAsUser($viewer)->patchJson("/api/users/{$targetUser->id}/status", ['is_active' => false])->assertStatus(403);
         $this->actingAsUser($viewer)->postJson("/api/users/{$targetUser->id}/reset-password", ['password' => 'Pass1234!'])->assertStatus(403);
 
@@ -418,8 +418,8 @@ class UserManagementScenarioTest extends TestCase
         $auditor = User::factory()->create(['username' => 'unauth_auditor', 'is_active' => true, 'auth_version' => 0]);
         $auditor->assignRole(Role::findOrCreate('auditor', 'web'));
 
-        $this->actingAsUser($auditor)->postJson('/api/users', ['name' => 'D', 'username' => 'usr_d', 'password' => 'Pass1234!', 'role' => 'staff'])->assertStatus(403);
-        $this->actingAsUser($auditor)->putJson("/api/users/{$targetUser->id}", ['name' => 'D', 'role' => 'staff'])->assertStatus(403);
+        $this->actingAsUser($auditor)->postJson('/api/users', ['name' => 'D', 'username' => 'usr_d', 'password' => 'Pass1234!', 'role' => 'viewer'])->assertStatus(403);
+        $this->actingAsUser($auditor)->putJson("/api/users/{$targetUser->id}", ['name' => 'D', 'role' => 'viewer'])->assertStatus(403);
         $this->actingAsUser($auditor)->patchJson("/api/users/{$targetUser->id}/status", ['is_active' => false])->assertStatus(403);
         $this->actingAsUser($auditor)->postJson("/api/users/{$targetUser->id}/reset-password", ['password' => 'Pass1234!'])->assertStatus(403);
 
@@ -429,7 +429,7 @@ class UserManagementScenarioTest extends TestCase
             'name' => 'ผู้ทดสอบ ป้องกันแทรกแซง',
             'username' => 'tamper.proof.user',
             'password' => 'ValidPass123456!',
-            'role' => 'staff',
+            'role' => 'viewer',
             'auth_version' => 9999, // Attempted tamper
             'is_admin' => true,     // Attempted tamper
         ]);

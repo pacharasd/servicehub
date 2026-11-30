@@ -49,28 +49,15 @@ class ReferenceDataSeeder extends Seeder
             Permission::findOrCreate($permission, 'web');
         }
 
-        foreach (['super-admin', 'admin', 'staff', 'viewer', 'auditor'] as $name) {
+        // Two roles only: editor (super-admin, every permission) and read-only viewer (view + export).
+        foreach (['super-admin', 'viewer'] as $name) {
             Role::findOrCreate($name, 'web');
         }
 
         Role::findByName('super-admin', 'web')->syncPermissions(Permission::all());
-        Role::findByName('admin', 'web')->syncPermissions(Permission::whereIn('name', array_merge(
+        Role::findByName('viewer', 'web')->syncPermissions(Permission::whereIn('name', array_merge(
             array_map(fn ($module) => "$module.view", $modules),
-            array_map(fn ($module) => "$module.create", $modules),
-            array_map(fn ($module) => "$module.update", $modules),
-            array_map(fn ($module) => "$module.delete", $modules),
             array_map(fn ($module) => "$module.export", $modules),
-            ['users.view', 'users.create', 'users.update', 'users.disable', 'roles.view']
-        ))->get());
-        Role::findByName('staff', 'web')->syncPermissions(Permission::whereIn('name', array_merge(
-            array_map(fn ($module) => "$module.view", $modules),
-            array_map(fn ($module) => "$module.create", $modules),
-            array_map(fn ($module) => "$module.update", $modules),
-        ))->get());
-        Role::findByName('viewer', 'web')->syncPermissions(Permission::whereIn('name', array_map(fn ($module) => "$module.view", $modules))->get());
-        Role::findByName('auditor', 'web')->syncPermissions(Permission::whereIn('name', array_merge(
-            array_map(fn ($module) => "$module.view", $modules),
-            ['audit-logs.view'],
         ))->get());
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

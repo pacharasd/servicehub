@@ -12,11 +12,8 @@ import { showConfirmModal } from '../components/confirmModal.js';
 import { showToast } from '../components/toast.js';
 
 export const USER_ROLES = {
-  'super-admin': { label: 'ผู้ดูแลสูงสุด', color: 'bg-[#fef2e8] text-[#b25d1a] border-[#f9d4b4]' },
-  admin: { label: 'ผู้ดูแลระบบ', color: 'bg-[#e8f0fe] text-[#2756b8] border-[#c3d3f9]' },
-  staff: { label: 'เจ้าหน้าที่', color: 'bg-[#eef7f2] text-[#156e3a] border-[#b7e4ce]' },
+  'super-admin': { label: 'ผู้แก้ไขข้อมูล', color: 'bg-[#fef2e8] text-[#b25d1a] border-[#f9d4b4]' },
   viewer: { label: 'ผู้ดูข้อมูล', color: 'bg-[#f3f0fb] text-[#5a469b] border-[#cdc5ef]' },
-  auditor: { label: 'ผู้ตรวจสอบ', color: 'bg-[#fff4e8] text-[#966020] border-[#f5d9a8]' },
 };
 
 export function roleBadge(roleName) {

@@ -14,7 +14,7 @@ export function profilePage() {
   const user = window.serviceHubUser || {};
   const initials = userInitials(user.name || user.username || 'U');
   const roles = user.roles || [];
-  const primaryRole = roles[0] || 'staff';
+  const primaryRole = roles[0] || 'viewer';
   const primaryRoleMeta = USER_ROLES[primaryRole] || { label: primaryRole, color: 'border-gray-200 bg-gray-50 text-gray-700' };
 
   return `

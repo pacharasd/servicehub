@@ -170,7 +170,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'นายสมชาย มั่นคง',
             'username' => 'somchai.m',
             'password' => 'SecurePass@2026',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -214,7 +214,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'นายอนุชา พลอยดี',
             'username' => 'anucha.p',
             'password' => 'ValidPass123456!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $this->actingAsUser($admin)->postJson('/api/users', $payload)->assertStatus(201);
@@ -233,7 +233,7 @@ class UserDirectoryApiTest extends TestCase
 
         $payload = [
             'name' => 'ชื่อใหม่ หลังได้รับการเลื่อนขั้น',
-            'role' => 'auditor',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->putJson("/api/users/{$targetUser->id}", $payload);
@@ -243,7 +243,7 @@ class UserDirectoryApiTest extends TestCase
 
         $targetUser->refresh();
         $this->assertSame('ชื่อใหม่ หลังได้รับการเลื่อนขั้น', $targetUser->name);
-        $this->assertTrue($targetUser->hasRole('auditor'));
+        $this->assertTrue($targetUser->hasRole('viewer'));
         $this->assertFalse($targetUser->hasRole('staff'));
     }
 
@@ -259,7 +259,7 @@ class UserDirectoryApiTest extends TestCase
         $payload = [
             'username' => 'attempted.modified.username',
             'name' => 'ผู้ใช้งานเดิม ปรับชื่อใหม่',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->putJson("/api/users/{$targetUser->id}", $payload);
@@ -295,7 +295,7 @@ class UserDirectoryApiTest extends TestCase
         $response->assertOk();
         $roleNames = collect($response->json('data'))->pluck('name')->all();
 
-        $expectedRoles = ['super-admin', 'admin', 'staff', 'viewer', 'auditor'];
+        $expectedRoles = ['super-admin', 'viewer'];
         foreach ($expectedRoles as $role) {
             $this->assertContains($role, $roleNames, "Expected role {$role} in /api/roles output");
         }
@@ -313,7 +313,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'ผู้ทดสอบ สั้นเกินไป',
             'username' => 'ab', // 2 characters: below minimum 3
             'password' => 'ValidPass123456!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -330,7 +330,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'ผู้ทดสอบ พอดี 3 ตัว',
             'username' => 'abc', // exactly 3 characters
             'password' => 'ValidPass123456!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -349,7 +349,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'ผู้ทดสอบ ยาว 100 ตัว',
             'username' => $longUsername,
             'password' => 'ValidPass123456!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -368,7 +368,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'ผู้ทดสอบ ยาวเกิน 100 ตัว',
             'username' => $tooLongUsername,
             'password' => 'ValidPass123!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -393,7 +393,7 @@ class UserDirectoryApiTest extends TestCase
                 'name' => "ทดสอบรูปแบบอักษร {$index}",
                 'username' => $username,
                 'password' => 'ValidPassword123!',
-                'role' => 'staff',
+                'role' => 'viewer',
             ]);
 
             $response->assertStatus(201, "Expected username '{$username}' to be accepted");
@@ -416,7 +416,7 @@ class UserDirectoryApiTest extends TestCase
                 'name' => 'ชื่อ ผู้ทดสอบ',
                 'username' => $username,
                 'password' => 'ValidPassword123!',
-                'role' => 'staff',
+                'role' => 'viewer',
             ]);
 
             $response->assertStatus(422, "Expected whitespace username '{$username}' to fail validation")
@@ -442,7 +442,7 @@ class UserDirectoryApiTest extends TestCase
                 'name' => 'ชื่อ ทดสอบอักขระพิเศษ',
                 'username' => $username,
                 'password' => 'ValidPassword123!',
-                'role' => 'staff',
+                'role' => 'viewer',
             ]);
 
             $response->assertStatus(422, "Expected disallowed username '{$username}' to fail validation")
@@ -459,7 +459,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'พนักงานใหม่ ซ้ำชื่อเดิม',
             'username' => 'existing.worker',
             'password' => 'ValidPass123!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -476,7 +476,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'ผู้ทดสอบ รหัสผ่านสั้น',
             'username' => 'short.pass.user',
             'password' => 'Pass12', // 6 characters
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -493,7 +493,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'ผู้ทดสอบ รหัสผ่าน 15 ตัว',
             'username' => 'exact15.pass.user',
             'password' => 'Pass12345678901', // exactly 15 characters
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -509,7 +509,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => 'ผู้ทดสอบ รหัสผ่านว่าง',
             'username' => 'empty.pass.user',
             'password' => '        ',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -570,7 +570,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => $thaiName,
             'username' => 'thanakorn.p',
             'password' => 'ValidPass123456!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);
@@ -593,7 +593,7 @@ class UserDirectoryApiTest extends TestCase
             'name' => $excessiveName,
             'username' => 'long.name.user',
             'password' => 'ValidPass123!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ];
 
         $response = $this->actingAsUser($admin)->postJson('/api/users', $payload);

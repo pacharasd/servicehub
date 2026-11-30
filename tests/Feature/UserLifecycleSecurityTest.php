@@ -180,7 +180,7 @@ class UserLifecycleSecurityTest extends TestCase
             'name' => 'พนักงานแอบสร้างผู้ใช้',
             'username' => 'illegal.staff.user',
             'password' => 'ValidPass123!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ]);
 
         $response->assertStatus(403);
@@ -193,7 +193,7 @@ class UserLifecycleSecurityTest extends TestCase
 
         $response = $this->actingAsUser($staff)->putJson("/api/users/{$targetUser->id}", [
             'name' => 'พนักงานแอบแก้ข้อมูล',
-            'role' => 'staff',
+            'role' => 'viewer',
         ]);
 
         $response->assertStatus(403);
@@ -250,7 +250,7 @@ class UserLifecycleSecurityTest extends TestCase
             'name' => 'ผู้ตรวจสอบแอบสร้าง',
             'username' => 'auditor.create',
             'password' => 'ValidPass123!',
-            'role' => 'staff',
+            'role' => 'viewer',
         ])->assertStatus(403);
 
         $this->actingAsUser($auditor)->patchJson("/api/users/{$target->id}/status", [
@@ -326,7 +326,7 @@ class UserLifecycleSecurityTest extends TestCase
 
         $response = $this->actingAsUser($admin)->putJson("/api/users/{$admin->id}", [
             'name' => $admin->name,
-            'role' => 'staff',
+            'role' => 'viewer',
         ]);
 
         $response->assertStatus(422);
@@ -501,7 +501,7 @@ class UserLifecycleSecurityTest extends TestCase
             'name' => 'ผู้ใช้ตรวจสอบบันทึก',
             'username' => 'audit.target.user',
             'password' => $plainPassword,
-            'role' => 'staff',
+            'role' => 'viewer',
         ])->assertStatus(201);
 
         $createdUser = User::where('username', 'audit.target.user')->firstOrFail();

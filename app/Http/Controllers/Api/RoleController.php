@@ -11,29 +11,14 @@ class RoleController extends Controller
 {
     public const ROLE_METADATA = [
         'super-admin' => [
-            'display_name' => 'ผู้ดูแลระบบสูงสุด',
-            'label' => 'ผู้ดูแลระบบสูงสุด (Super Admin)',
-            'description' => 'จัดการทุกระบบและสิทธิ์ทั้งหมด',
-        ],
-        'admin' => [
-            'display_name' => 'ผู้ดูแลระบบ',
-            'label' => 'ผู้ดูแลระบบ (Admin)',
-            'description' => 'จัดการข้อมูลและผู้ใช้ตามสิทธิ์',
-        ],
-        'staff' => [
-            'display_name' => 'เจ้าหน้าที่ปฏิบัติงาน',
-            'label' => 'เจ้าหน้าที่ปฏิบัติงาน (Staff)',
-            'description' => 'บันทึกและแก้ไขข้อมูลส่วนบริการ',
+            'display_name' => 'ผู้แก้ไขข้อมูล',
+            'label' => 'ผู้แก้ไขข้อมูล',
+            'description' => 'ดู เพิ่ม แก้ไข ลบข้อมูล และจัดการผู้ใช้งาน',
         ],
         'viewer' => [
             'display_name' => 'ผู้ดูข้อมูล',
-            'label' => 'ผู้ดูข้อมูล (Viewer)',
-            'description' => 'เข้าดูข้อมูลและสรุปภาพรวมเท่านั้น',
-        ],
-        'auditor' => [
-            'display_name' => 'ผู้ตรวจสอบ',
-            'label' => 'ผู้ตรวจสอบ (Auditor)',
-            'description' => 'ตรวจสอบข้อมูลและ Audit Log',
+            'label' => 'ผู้ดูข้อมูล',
+            'description' => 'ดูข้อมูลและดาวน์โหลดรายงานได้อย่างเดียว',
         ],
     ];
 

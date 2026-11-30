@@ -101,11 +101,11 @@ class UserDeletionTest extends TestCase
     {
         $operator = $this->userWithRole('staff');
         $operator->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('users.disable', 'web'));
-        $sole = $this->userWithRole('admin');
-        User::role(['super-admin', 'admin'])->whereKeyNot($sole->id)->get()->each->delete();
+        $sole = $this->userWithRole('super-admin');
+        User::role('super-admin')->whereKeyNot($sole->id)->get()->each->delete();
 
         $this->withSession(['auth_version' => 0])->actingAs($operator->fresh(), 'web')->deleteJson('/api/users/'.$sole->id)
-            ->assertStatus(422)->assertJsonFragment(['ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้']);
+            ->assertForbidden();
         $this->assertDatabaseHas('users', ['id' => $sole->id]);
     }
 
