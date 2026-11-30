@@ -8,6 +8,10 @@ const fallbackLogoUrl = new URL('../assets/nonthaburi-logo.png', import.meta.url
 import { can, canManageUsers } from '../api.js';
 import { esc, moduleHref, roleBadgeMap, roleNameMap } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
+import { modules as serviceModules, lineNumber } from '../data.js';
+
+const lineTag = (groupId, fallbackIcon) => { const n = lineNumber(groupId); return n ? `<span class="line-tag" aria-hidden="true">${n}</span>` : icon(fallbackIcon, 18, 'shrink-0'); };
+const moduleGroup = moduleId => serviceModules.find(item => item.id === moduleId)?.group;
 
 const ZONE_HREF = '#/cleaning-zones';
 const WASTE_TYPE_HREF = '#/waste-types';
@@ -191,15 +195,15 @@ function sidebarNavItem(item, currentModule) {
     if (!can(`${item.module}.view`)) return '';
     const active = currentModule === item.module;
     if (!item.children) {
-      return `<a href="${moduleHref(item.module)}" class="mb-0.5 flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm leading-5 ${active ? 'nav-active' : navItemIdle}" ${active ? 'aria-current="page"' : ''}>${icon(item.icon, 18, 'shrink-0')}<span class="min-w-0 whitespace-normal break-words">${esc(item.label)}</span></a>`;
+      return `<a href="${moduleHref(item.module)}" class="mb-0.5 flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm leading-5 ${active ? 'nav-active' : navItemIdle}" ${active ? 'aria-current="page"' : ''}>${lineTag(moduleGroup(item.module), item.icon)}<span class="min-w-0 whitespace-normal break-words">${esc(item.label)}</span></a>`;
     }
     const visibleNested = item.children.filter((child) => can(`${child.module}.view`));
     if (!visibleNested.length) {
-      return `<a href="${moduleHref(item.module)}" class="mb-0.5 flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm leading-5 ${active ? 'nav-active' : navItemIdle}" ${active ? 'aria-current="page"' : ''}>${icon(item.icon, 18, 'shrink-0')}<span class="min-w-0 whitespace-normal break-words">${esc(item.label)}</span></a>`;
+      return `<a href="${moduleHref(item.module)}" class="mb-0.5 flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm leading-5 ${active ? 'nav-active' : navItemIdle}" ${active ? 'aria-current="page"' : ''}>${lineTag(moduleGroup(item.module), item.icon)}<span class="min-w-0 whitespace-normal break-words">${esc(item.label)}</span></a>`;
     }
     const nestedActive = visibleNested.some((child) => child.module === currentModule);
     const expanded = expandedSidebarGroups.has(item.module);
-    return `<div class="mb-0.5 min-w-0"><div class="flex min-w-0 items-stretch rounded-md ${active ? 'nav-active' : nestedActive ? navGroupActive : 'text-[#C9D8D2]'}"><a href="${moduleHref(item.module)}" class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-l-md px-3 py-2 text-sm leading-5 hover:bg-[#123A33] hover:text-white" ${active ? 'aria-current="page"' : ''}>${icon(item.icon, 18, 'shrink-0')}<span class="min-w-0 whitespace-normal break-words">${esc(item.label)}</span></a><button type="button" data-action="toggle-sidebar-subgroup" data-group="${item.module}" aria-expanded="${expanded}" aria-controls="sidebar-subgroup-${item.module}" aria-label="${expanded ? 'ปิด' : 'เปิด'}เมนูย่อยของ${esc(item.label)}" class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-md hover:bg-[#123A33] hover:text-white">${icon('chevronDown', 16, `transition-transform ${expanded ? 'rotate-180' : ''}`)}</button></div><div id="sidebar-subgroup-${item.module}" class="ml-4 border-l border-[#1E463E] pl-2.5" ${expanded ? '' : 'hidden'}>${visibleNested.map((child) => {
+    return `<div class="mb-0.5 min-w-0"><div class="flex min-w-0 items-stretch rounded-md ${active ? 'nav-active' : nestedActive ? navGroupActive : 'text-[#C9D8D2]'}"><a href="${moduleHref(item.module)}" class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-l-md px-3 py-2 text-sm leading-5 hover:bg-[#123A33] hover:text-white" ${active ? 'aria-current="page"' : ''}>${lineTag(moduleGroup(item.module), item.icon)}<span class="min-w-0 whitespace-normal break-words">${esc(item.label)}</span></a><button type="button" data-action="toggle-sidebar-subgroup" data-group="${item.module}" aria-expanded="${expanded}" aria-controls="sidebar-subgroup-${item.module}" aria-label="${expanded ? 'ปิด' : 'เปิด'}เมนูย่อยของ${esc(item.label)}" class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-md hover:bg-[#123A33] hover:text-white">${icon('chevronDown', 16, `transition-transform ${expanded ? 'rotate-180' : ''}`)}</button></div><div id="sidebar-subgroup-${item.module}" class="route-line" ${expanded ? '' : 'hidden'}>${visibleNested.map((child) => {
       const selected = currentModule === child.module;
       return `<a href="${child.href || moduleHref(child.module)}" class="my-0.5 flex min-h-11 min-w-0 items-center rounded-md px-3 py-2 text-[13px] leading-5 ${selected ? 'nav-active' : navSubItemIdle}" ${selected ? 'aria-current="page"' : ''}><span class="min-w-0 whitespace-normal break-words">${esc(child.label)}</span></a>`;
     }).join('')}</div></div>`;
@@ -211,9 +215,9 @@ function sidebarNavItem(item, currentModule) {
   const active = visibleChildren.some((child) => child.module === currentModule || child.children?.some((nested) => nested.module === currentModule && can(`${nested.module}.view`)));
   return `<div class="mb-0.5">
     <button type="button" data-action="toggle-sidebar-group" data-group="${item.id}" aria-expanded="${expanded}" aria-controls="sidebar-group-${item.id}" class="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm leading-5 ${active ? navGroupActive : navItemIdle}">
-      ${icon(item.icon, 18, 'shrink-0')}<span class="min-w-0 flex-1 whitespace-normal break-words">${esc(item.label)}</span>${icon('chevronDown', 16, `shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`)}
+      ${lineTag(item.id, item.icon)}<span class="min-w-0 flex-1 whitespace-normal break-words">${esc(item.label)}</span>${icon('chevronDown', 16, `shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`)}
     </button>
-    <div id="sidebar-group-${item.id}" class="ml-4 border-l border-[#1E463E] pl-2.5" ${expanded ? '' : 'hidden'}>
+    <div id="sidebar-group-${item.id}" class="route-line" ${expanded ? '' : 'hidden'}>
       ${visibleChildren.map((child) => {
         const selected = currentModule === child.module;
         const href = child.href || moduleHref(child.module);
@@ -222,7 +226,7 @@ function sidebarNavItem(item, currentModule) {
         if (!visibleGrandchildren.length) return `<a href="${href}" class="my-0.5 flex min-h-11 items-center rounded-md px-3 py-2 text-[13px] leading-5 ${selected ? 'nav-active' : navSubItemIdle}" ${selected ? 'aria-current="page"' : ''}><span class="whitespace-normal break-words">${esc(child.label)}</span></a>`;
         const subExpanded = expandedSidebarGroups.has(child.module);
         const nestedActive = child.children.some((nested) => nested.module === currentModule);
-        return `<div class="my-0.5 min-w-0"><div class="flex min-w-0 items-stretch rounded-md ${selected ? 'nav-active' : nestedActive ? navGroupActive : 'text-[#AFC4BC]'}"><a href="${href}" class="flex min-h-11 min-w-0 flex-1 items-center rounded-l-md px-3 py-2 text-[13px] leading-5 hover:bg-[#123A33] hover:text-white" ${selected ? 'aria-current="page"' : ''}><span class="min-w-0 whitespace-normal break-words">${esc(child.label)}</span></a><button type="button" data-action="toggle-sidebar-subgroup" data-group="${child.module}" aria-expanded="${subExpanded}" aria-controls="sidebar-subgroup-${child.module}" aria-label="${subExpanded ? 'ปิด' : 'เปิด'}เมนูย่อยของ${esc(child.label)}" class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-md hover:bg-[#123A33] hover:text-white">${icon('chevronDown', 16, `transition-transform ${subExpanded ? 'rotate-180' : ''}`)}</button></div><div id="sidebar-subgroup-${child.module}" class="ml-3 border-l border-[#1E463E] pl-2" ${subExpanded ? '' : 'hidden'}>${visibleGrandchildren.map((nested) => {
+        return `<div class="my-0.5 min-w-0"><div class="flex min-w-0 items-stretch rounded-md ${selected ? 'nav-active' : nestedActive ? navGroupActive : 'text-[#AFC4BC]'}"><a href="${href}" class="flex min-h-11 min-w-0 flex-1 items-center rounded-l-md px-3 py-2 text-[13px] leading-5 hover:bg-[#123A33] hover:text-white" ${selected ? 'aria-current="page"' : ''}><span class="min-w-0 whitespace-normal break-words">${esc(child.label)}</span></a><button type="button" data-action="toggle-sidebar-subgroup" data-group="${child.module}" aria-expanded="${subExpanded}" aria-controls="sidebar-subgroup-${child.module}" aria-label="${subExpanded ? 'ปิด' : 'เปิด'}เมนูย่อยของ${esc(child.label)}" class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-md hover:bg-[#123A33] hover:text-white">${icon('chevronDown', 16, `transition-transform ${subExpanded ? 'rotate-180' : ''}`)}</button></div><div id="sidebar-subgroup-${child.module}" class="route-line route-line-nested" ${subExpanded ? '' : 'hidden'}>${visibleGrandchildren.map((nested) => {
           const nestedSelected = currentModule === nested.module;
           return `<a href="${nested.href || moduleHref(nested.module)}" class="my-0.5 flex min-h-11 min-w-0 items-center rounded-md px-3 py-2 text-[13px] leading-5 ${nestedSelected ? 'nav-active' : navSubItemIdle}" ${nestedSelected ? 'aria-current="page"' : ''}><span class="min-w-0 whitespace-normal break-words">${esc(nested.label)}</span></a>`;
         }).join('')}</div></div>`;
@@ -276,7 +280,7 @@ export function topbar(breadcrumbs = []) {
         <button type="button" class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md p-2 text-ink hover:bg-canvas lg:hidden" data-action="open-menu" aria-label="เปิดเมนู" aria-expanded="${mobileOpen}" aria-controls="sidebar">${icon('menu', 22)}</button>
         <nav aria-label="เส้นทางหน้า" role="navigation" class="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden whitespace-nowrap text-xs text-muted sm:text-sm">
           <a class="shrink-0 hover:text-primary" href="#/dashboard">หน้าหลัก</a>
-          ${breadcrumbs.map((crumb) => `${icon('chevron', 14, 'shrink-0 text-[#9ba8a3]')}<span class="min-w-0 truncate ${crumb.current ? 'font-bold text-ink' : ''}">${crumb.href ? `<a href="${crumb.href}" class="inline-block max-w-[85px] xs:max-w-[120px] sm:max-w-none truncate align-bottom hover:text-primary">${esc(crumb.label)}</a>` : `<span class="inline-block max-w-[85px] xs:max-w-[120px] sm:max-w-none truncate align-bottom">${esc(crumb.label)}</span>`}</span>`).join('')}
+          ${breadcrumbs.map((crumb) => `${icon('chevron', 14, 'shrink-0 text-[#9ba8a3]')}${crumb.code ? `<span class="stop-tag stop-tag-sm" aria-hidden="true">${esc(crumb.code)}</span>` : ''}<span class="min-w-0 truncate ${crumb.current ? 'font-bold text-ink' : ''}">${crumb.href ? `<a href="${crumb.href}" class="inline-block max-w-[85px] xs:max-w-[120px] sm:max-w-none truncate align-bottom hover:text-primary">${esc(crumb.label)}</a>` : `<span class="inline-block max-w-[85px] xs:max-w-[120px] sm:max-w-none truncate align-bottom">${esc(crumb.label)}</span>`}</span>`).join('')}
         </nav>
       </div>
       <div class="ml-2 flex shrink-0 items-center gap-2 sm:gap-3">

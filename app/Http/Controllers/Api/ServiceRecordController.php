@@ -127,9 +127,21 @@ class ServiceRecordController extends Controller
         $this->authorizeAction($request, $module, 'view');
         $page = $this->filtered($request, $module)->with(['creator', 'editor'])->paginate(min(100, max(1, (int) $request->input('per_page', 20))));
 
+        // Totals over the whole filtered set (every page), for the list's totals row.
+        $numeric = array_keys(array_filter(ServiceCatalog::activity($module)['fields'], fn ($type) => in_array($type, ['decimal', 'integer'], true)));
+        $sums = [];
+        if ($numeric) {
+            $row = $this->filtered($request, $module)->reorder()->toBase()
+                ->selectRaw(implode(', ', array_map(fn ($column) => "COALESCE(SUM({$column}), 0) AS {$column}", $numeric)))
+                ->first();
+            foreach ($numeric as $column) {
+                $sums[$column] = (float) ($row->{$column} ?? 0);
+            }
+        }
+
         return response()->json([
             'data' => $page->getCollection()->map(fn ($record) => $this->decorate($record, $module)),
-            'meta' => ['total' => $page->total(), 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage()],
+            'meta' => ['total' => $page->total(), 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'sums' => $sums],
         ]);
     }
 

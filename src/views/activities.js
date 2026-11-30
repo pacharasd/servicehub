@@ -4,7 +4,13 @@
  * Conforms to ADR 0007, ADR 0009 & WCAG 2.2 Level AA
  */
 import { apiRequest, allPages, can, apiActivityUrl, apiReferenceUrl } from '../api.js';
-import { modules, groups } from '../data.js';
+import { modules, groups, stopCode, lineNumber } from '../data.js';
+
+// Header meta line: the service line, its name and the units this module records in.
+const headingMeta = (module, group) => {
+  const units = [...new Set(module.fields.map(field => field.unit).filter(Boolean))];
+  return [`สาย ${lineNumber(module.group)}`, group?.label, units.length ? `หน่วย ${units.join(' / ')}` : ''].filter(Boolean).join(' · ');
+};
 import { esc, number, thaiDate } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
 import { pageHeading, primaryButton, outlinedButton } from '../utils/layout.js';
@@ -77,6 +83,14 @@ export function formatField(field, value, references = activityReferences) {
   }
   if (field.type === 'date') return thaiDate(value);
   return esc(value);
+}
+
+// List cells carry the bare figure; the unit lives once in the column header and the totals row.
+const isNumeric = field => field.type === 'number' || field.type === 'integer';
+const columnLabel = field => isNumeric(field) && field.unit && !String(field.label).includes('(') ? `${field.label} (${field.unit})` : field.label;
+function listCell(field, value, references) {
+  if (isNumeric(field) && value !== undefined && value !== null && value !== '') return number(value);
+  return formatField(field, value, references);
 }
 
 function isHazardousWaste(typeId, references) {
@@ -242,7 +256,7 @@ export function listPage({ module, group, params, records = activityRecords, ref
   ` : '';
 
   return `
-    ${pageHeading(group?.label || '', module.label, `จัดการข้อมูล${module.short} ค้นหาและกรองรายการตามช่วงวันที่`, can(`${module.id}.create`) ? primaryButton('เพิ่มข้อมูล', `#/module/${module.id}/new`) : '')}
+    ${pageHeading(group?.label || '', module.label, `จัดการข้อมูล${module.short} ค้นหาและกรองรายการตามช่วงวันที่`, can(`${module.id}.create`) ? primaryButton('เพิ่มข้อมูล', `#/module/${module.id}/new`) : '', stopCode(module.id), headingMeta(module, group))}
     <section aria-label="ตัวกรองรายการ" class="panel-shadow mb-5 w-full max-w-full min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 class="text-xs font-bold uppercase tracking-wider text-muted">ตัวกรองข้อมูล</h2>
@@ -292,7 +306,6 @@ export function listPage({ module, group, params, records = activityRecords, ref
           <h2 id="records-title" class="text-sm font-bold">รายการข้อมูล</h2>
           <p class="mt-0.5 text-xs text-muted">พบ ${number(total)} รายการ</p>
         </div>
-        <span class="rounded-full bg-[#f0f7f2] px-2.5 py-1 text-[11px] font-bold text-primary">${esc(module.short)}</span>
       </div>
       ${visible.length ? `
       <div class="data-table-scroll block overflow-x-auto w-full max-w-full min-w-0">
@@ -300,8 +313,8 @@ export function listPage({ module, group, params, records = activityRecords, ref
           <thead class="bg-[#f9fbf9] text-xs font-semibold text-muted">
             <tr>
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap">${module.fields.find((field) => field.name === 'service_date').label}</th>
-              ${shownFields.map((f) => `<th scope="col" class="px-5 py-3.5 whitespace-nowrap ${module.id === 'waste-collections' && f.name === 'weight' ? 'text-right' : ''}">${esc(f.label)}</th>`).join('')}
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">ผู้บันทึก</th>
+              ${shownFields.map((f) => `<th scope="col" class="px-5 py-3.5 whitespace-nowrap ${['number', 'integer'].includes(f.type) ? 'text-right tabular-nums' : ''}">${esc(columnLabel(f))}</th>`).join('')}
+              <th scope="col" class="keep-nowrap px-5 py-3.5 whitespace-nowrap">ผู้บันทึก</th>
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap text-right">ดูข้อมูล</th>
             </tr>
           </thead>
@@ -309,7 +322,7 @@ export function listPage({ module, group, params, records = activityRecords, ref
             ${visible.map((r) => `
               <tr class="transition hover:bg-[#fafcfa]">
                 <td class="whitespace-nowrap px-5 py-3.5 font-semibold text-ink">${thaiDate(r.service_date)}</td>
-                ${shownFields.map((f) => `<td class="max-w-[240px] ${['number', 'integer'].includes(f.type) || f.name === 'drain_work_type_id' ? 'whitespace-normal break-words' : 'truncate'} ${module.id === 'waste-collections' && f.name === 'weight' ? 'text-right' : ''} px-5 py-3.5 text-[#53675e]">${formatField(f, r[f.name], references)}</td>`).join('')}
+                ${shownFields.map((f) => `<td class="max-w-[240px] ${['number', 'integer'].includes(f.type) || f.name === 'drain_work_type_id' ? 'whitespace-normal break-words' : 'truncate'} ${['number', 'integer'].includes(f.type) ? 'text-right tabular-nums' : ''} px-5 py-3.5 text-[#53675e]">${listCell(f, r[f.name], references)}</td>`).join('')}
                 <td class="whitespace-nowrap px-5 py-3.5 text-muted">${esc(r.created_by)}</td>
                 <td class="whitespace-nowrap px-5 py-3.5 text-right">
                   <a href="#/module/${module.id}/${encodeURIComponent(r.id)}" class="inline-flex items-center gap-1 font-bold text-primary hover:underline">
@@ -319,6 +332,13 @@ export function listPage({ module, group, params, records = activityRecords, ref
               </tr>
             `).join('')}
           </tbody>
+          ${meta?.sums && shownFields.some(isNumeric) ? `<tfoot class="list-totals">
+            <tr>
+              <th scope="row" class="whitespace-nowrap px-5 py-3.5 text-left">รวมตามตัวกรอง <span class="font-normal text-muted">(${number(total)} รายการ)</span></th>
+              ${shownFields.map((f) => isNumeric(f) && meta.sums[f.name] !== undefined ? `<td class="whitespace-nowrap px-5 py-3.5 text-right tabular-nums"><strong>${number(meta.sums[f.name])}</strong>${f.unit ? ` <span class="text-xs font-normal text-muted">${esc(f.unit)}</span>` : ''}</td>` : '<td class="px-5 py-3.5"></td>').join('')}
+              <td class="px-5 py-3.5"></td><td class="px-5 py-3.5"></td>
+            </tr>
+          </tfoot>` : ''}
         </table>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3.5 text-xs text-muted sm:px-6 sm:py-4">
@@ -364,7 +384,7 @@ export function detailPage({ module, group, record, references = activityReferen
             ${icon('trash', 17)}ลบรายการ
           </button>` : ''}
       </div>
-    `)}
+    `, stopCode(module.id), headingMeta(module, group))}
     <div class="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section class="panel-shadow rounded-2xl border border-line bg-white">
         <div class="border-b border-line px-5 py-5 sm:px-7">
@@ -418,7 +438,7 @@ export function formPage({ module, group, record = null, errors = {}, values = n
   const title = `${editing ? 'แก้ไข' : 'เพิ่ม'}ข้อมูล${module.short}`;
 
   return `
-    ${pageHeading(group?.label || '', title, editing ? 'ตรวจสอบและแก้ไขรายละเอียดรายการนี้' : 'กรอกข้อมูลการดำเนินงานให้ครบตามช่องที่กำหนด')}
+    ${pageHeading(group?.label || '', title, editing ? 'ตรวจสอบและแก้ไขรายละเอียดรายการนี้' : 'กรอกข้อมูลการดำเนินงานให้ครบตามช่องที่กำหนด', '', stopCode(module.id), headingMeta(module, group))}
     <section class="panel-shadow w-full max-w-full min-w-0 rounded-2xl border border-line bg-white">
       <div class="border-b border-line px-5 py-5 sm:px-7">
         <h2 class="font-bold">รายละเอียดการดำเนินงาน</h2>

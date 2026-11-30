@@ -3,7 +3,7 @@
  * Conforms to ADR 0007 (Modular Vanilla JS ES Architecture) & WCAG 2.2 AA
  */
 import './style.css';
-import { groups, modules } from './data.js';
+import { groups, modules, stopCode } from './data.js';
 import { initRouter, navigate, route } from './router.js';
 import { apiRequest, can, canManageUsers } from './api.js';
 import { esc, number, thaiDate, moduleHref } from './utils/format.js';
@@ -182,7 +182,7 @@ const routes = {
     }
     expandActiveSidebarGroup(moduleId);
     const mod = modules.find((m) => m.id === moduleId);
-    const crumbs = mod ? [{ label: mod.short, current: true }] : [];
+    const crumbs = mod ? [{ label: mod.short, current: true, code: stopCode(mod.id) }] : [];
     if (document.querySelector('#filter-form')?.dataset.module !== moduleId || ctx.parts.length > 2) {
       mountShell(app, '<section class="panel-shadow rounded-2xl border border-line bg-white p-6" role="status">กำลังโหลดข้อมูล...</section>', moduleId, crumbs);
     }

@@ -42,8 +42,8 @@ test('shared typography roles preserve mixed content, control dimensions and sem
  const form=new JSDOM(formPage({module,record,references,errors:{source:'กรุณาตรวจข้อมูล'}})).window.document;
  assert.equal(form.querySelector('[name="source"]').value,title);
  assert.equal(form.querySelector('[name="source"]').getAttribute('aria-invalid'),'true');
- const list=new JSDOM(listPage({module,group:groups.find(g=>g.id===module.group),params:new URLSearchParams(),references,records:[record,{...record,id:2,weight:0}],meta:{total:2,current_page:1,last_page:1}})).window.document;
- assert.match(list.body.textContent,/1,234,567.89/);assert.match(list.body.textContent,/0 กิโลกรัม/);
+ const list=new JSDOM(listPage({module,group:groups.find(g=>g.id===module.group),params:new URLSearchParams(),references,records:[record,{...record,id:2,weight:0}],meta:{total:2,current_page:1,last_page:1,sums:{weight:1234567.89}}})).window.document;
+ assert.match(list.body.textContent,/1,234,567.89/);assert.match(list.querySelector('tfoot').textContent,/1,234,567.89 กิโลกรัม/);
  assert.ok(list.querySelector('.data-table-scroll'));
  const css=await readFile(new URL('../../src/typography.css',import.meta.url),'utf8');
  assert.match(css,/--type-body-size: \.875rem/);assert.match(css,/--type-kpi-size: 2rem/);

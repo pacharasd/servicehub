@@ -24,7 +24,7 @@
     </div>
 </header>
 <main class="flex flex-1 items-start justify-center px-4 py-10 sm:items-center sm:px-8 sm:py-14">
-    <section class="w-full max-w-[460px] rounded-md border border-[#D8DDD8] border-t-2 border-t-[#0B4D45] bg-white px-6 py-8 sm:px-10 sm:py-10">
+    <section class="w-full max-w-[460px] rounded-md border border-[#D8DDD8] bg-white px-6 py-8 sm:px-10 sm:py-10">
         @yield('content')
     </section>
 </main>

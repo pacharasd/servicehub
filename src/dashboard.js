@@ -1,6 +1,7 @@
 import { wastePieChart, distributionChart } from './components/dashboardCharts.js';
 import { renderDatePresets } from './utils/filter.js';
 import { pageHeading } from './utils/layout.js';
+import { stopCode, lineNumber } from './data.js';
 
 const metricUnits = {
   distance_km: 'กิโลเมตร', quantity: 'ลูกบาศก์เมตร', weight: 'กิโลกรัม', sediment_quantity: 'ลูกบาศก์เมตร',
@@ -14,10 +15,10 @@ const metricNames = {
 
 // One formal municipal-green treatment for every service group; groups are told apart by name, not colour.
 const corridorBase = {
-  top: 'border-t-2 border-t-[#0B4D45]',
+  top: '',
   headerBg: 'bg-[#F3F5F2] border-b border-line',
   softIcon: 'bg-[#EEF2EF] text-ink',
-  band: 'border-l-2 border-[#A8873A] bg-[#F7F8F5] text-ink',
+  band: 'bg-[#F3F5F2] text-ink',
   iconText: 'text-muted',
 };
 const groupCorridors = {
@@ -83,7 +84,7 @@ export function dashboardContent({ data, loading, error, params, groups, modules
   const metricText = (module, key, value) => {
     const label = metricNames[key] || module.fields.find(field => field.name === key)?.label || key;
     const note = key === 'service_users_count' ? usersNote(data.module_summary[module.id]?.service_users_coverage) : '';
-    return `<div class="rounded-lg border border-[#EAEEEC] bg-[#FAFBF9] px-3 py-2 text-left"><span class="block text-xs text-muted">${esc(label)}:</span><strong class="mt-0.5 block break-words text-sm font-bold tabular-nums text-ink">${value === null ? (key === 'service_users_count' ? 'ยังไม่มีข้อมูลจำนวนผู้ใช้บริการ' : 'ไม่มีข้อมูล') : `${number(value)} ${module.fields.find(field => field.name === key)?.unit || metricUnits[key] || ''}`}</strong>${note ? `<span class="mt-0.5 block text-xs text-muted">${note}</span>` : ''}</div>`;
+    return `<div class="border-l border-line pl-3 text-left"><span class="block text-xs text-muted">${esc(label)}:</span><strong class="mt-0.5 block break-words text-sm font-bold tabular-nums text-ink">${value === null ? (key === 'service_users_count' ? 'ยังไม่มีข้อมูลจำนวนผู้ใช้บริการ' : 'ไม่มีข้อมูล') : `${number(value)} ${module.fields.find(field => field.name === key)?.unit || metricUnits[key] || ''}`}</strong>${note ? `<span class="mt-0.5 block text-xs text-muted">${note}</span>` : ''}</div>`;
   };
   const metricValue = (id, key) => data.module_summary[id]?.metrics[key] ?? 0;
   const waste = data.module_summary['waste-collections'];
@@ -124,14 +125,14 @@ export function dashboardContent({ data, loading, error, params, groups, modules
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
               <div class="min-w-0">
-                <h3 class="break-words text-base font-bold text-ink">${esc(group.label)}</h3>
+                <h3 class="flex items-center gap-2.5 break-words text-base font-bold text-ink"><span class="stop-tag" aria-hidden="true">${lineNumber(group.id)}</span>${esc(group.label)}</h3>
                 <p class="mt-0.5 text-xs text-muted">${corridor.subtitle}</p>
               </div>
             </div>
             ${firstMod ? `<a href="${periodLink(firstMod.id)}" class="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"><span>ดูรายละเอียด</span>${icon('chevron', 14)}</a>` : ''}
           </div>
-          <div class="mt-3.5 rounded-md px-3.5 py-2 ${corridor.band}">
-            <p class="text-xl font-bold tabular-nums">${number(groupCount)} <span class="text-xs font-normal text-muted">${isFiltered ? 'รายการในช่วงที่เลือก' : 'รายการสะสม'}</span></p>
+          <div class="mt-3">
+            <p class="type-kpi tabular-nums text-ink">${number(groupCount)} <span class="text-xs font-normal text-muted">${isFiltered ? 'รายการในช่วงที่เลือก' : 'รายการสะสม'}</span></p>
           </div>
           <dl class="mt-4 grid grid-cols-1 gap-x-4 gap-y-3 border-t border-[#EAEEEC] pt-3.5 ${cols}">${metricBoxes}${extraWaste}${emptyProject ? `<div class="flex items-center justify-end">${emptyProject}</div>` : ''}</dl>
         </div>
@@ -147,10 +148,10 @@ export function dashboardContent({ data, loading, error, params, groups, modules
       const item = data.module_summary[module.id];
       const metricsHtml = Object.entries(item.metrics).map(([key, value]) => metricText(module, key, value)).join('');
       return `
-        <a href="${periodLink(module.id)}" class="grid min-w-0 grid-cols-1 items-center gap-3 border-t border-[#EAEEEC] bg-white px-4 py-3.5 transition hover:bg-[#F9FAF7] focus-visible:outline sm:px-5 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)_auto]">
+        <a href="${periodLink(module.id)}" class="dash-stop grid min-w-0 grid-cols-1 items-center gap-3 border-t border-[#EAEEEC] bg-white px-4 py-3.5 transition hover:bg-[#F9FAF7] focus-visible:outline sm:px-5 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)_auto]">
           <div class="flex min-w-0 items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <span class="min-w-0 break-words text-sm font-bold leading-snug text-ink">${esc(module.short)}</span>
+              <span class="stop-tag stop-tag-quiet" aria-hidden="true">${stopCode(module.id)}</span><span class="min-w-0 break-words text-sm font-bold leading-snug text-ink">${esc(module.short)}</span>
             </div>
             <strong class="shrink-0 text-sm font-bold tabular-nums text-ink">${number(item.count)} <span class="text-xs font-normal text-muted">รายการ</span></strong>
           </div>
@@ -164,7 +165,7 @@ export function dashboardContent({ data, loading, error, params, groups, modules
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 ${corridor.headerBg}">
           <div class="flex min-w-0 items-center gap-3">
             <div class="min-w-0">
-              <h3 class="text-sm font-bold text-ink">${esc(group.label)}</h3>
+              <h3 class="flex items-center gap-2.5 text-sm font-bold text-ink"><span class="stop-tag" aria-hidden="true">${lineNumber(group.id)}</span>${esc(group.label)}</h3>
               <p class="mt-0.5 text-xs text-muted">${corridor.subtitle}</p>
             </div>
           </div>

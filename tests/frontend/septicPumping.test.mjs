@@ -44,11 +44,11 @@ test('septic form dates and users validate and retain values with errors',()=>{
 test('septic table retains every column, numeric values and unknown legacy users',()=>{
   mount();
   let doc=mount(listPage({module,group,params:new URLSearchParams(),records:[record]}));
-  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,5).map(th=>th.textContent.trim()),['วันที่','จำนวนผู้ใช้บริการ','ปริมาณสิ่งปฏิกูล (ลบ.ม.)','จำนวนเงิน (บาท)','หมายเหตุ']);
+  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,5).map(th=>th.textContent.trim()),['วันที่','จำนวนผู้ใช้บริการ (คน)','ปริมาณสิ่งปฏิกูล (ลบ.ม.)','จำนวนเงิน (บาท)','หมายเหตุ']);
   assert.doesNotMatch(doc.body.textContent,/สถานที่/);
-  assert.match(doc.body.textContent,/1,250 คน/);
-  assert.match(doc.body.textContent,/3.8 ลูกบาศก์เมตร/);
-  assert.match(doc.body.textContent,/100 บาท/);
+  assert.match(doc.querySelector('tbody').textContent,/1,250/);assert.doesNotMatch(doc.querySelector('tbody').textContent,/1,250 คน/);
+  assert.match(doc.querySelector('tbody').textContent,/3.8/);
+  assert.match(doc.querySelector('tbody').textContent,/100/);
   assert.ok(doc.querySelector('.data-table-scroll.overflow-x-auto'));
   assert.match(detailPage({module,group,record:{...record,service_users_count:null}}),/ไม่ระบุ/);
   doc=mount(formPage({module,group}));
@@ -91,7 +91,7 @@ test('septic treatment form and table include end_date and treated_volume alongs
   form.elements.treated_volume.value='';
   assert.ok(validateForm(form,treatmentModule).errors.treated_volume);
   doc=mount(listPage({module:treatmentModule,group:treatmentGroup,params:new URLSearchParams(),records:[treatmentRecord]}));
-  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,6).map(th=>th.textContent.trim()),['วันเริ่ม','วันที่สิ้นสุด','บำบัดสิ่งปฏิกูลรวม','ปริมาณตะกอนสำหรับทำปุ๋ย','ปุ๋ยอินทรีย์สูตร 2 คงเหลือ','ข้อมูลการใส่น้ำจุลินทรีย์ชีวภาพ']);
-  assert.match(doc.body.textContent,/12.5 ลูกบาศก์เมตร/);
+  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,6).map(th=>th.textContent.trim()),['วันเริ่ม','วันที่สิ้นสุด','บำบัดสิ่งปฏิกูลรวม (ลูกบาศก์เมตร)','ปริมาณตะกอนสำหรับทำปุ๋ย (กิโลกรัม)','ปุ๋ยอินทรีย์สูตร 2 คงเหลือ (กิโลกรัม)','ข้อมูลการใส่น้ำจุลินทรีย์ชีวภาพ']);
+  assert.match(doc.querySelector('tbody').textContent,/12.5/);
 });
 

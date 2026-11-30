@@ -20,3 +20,21 @@ export const modules = [
   { id: 'waste-management-projects', group: 'projects', label: 'โครงการพัฒนาระบบจัดการมูลฝอย', short: 'โครงการพัฒนา', icon: 'chart', titleField: 'project_name', fields: [date, { name: 'project_name', label: 'ชื่อโครงการ', type: 'text', required: true }, { name: 'communities_count', label: 'จำนวนชุมชนที่เข้าร่วม', type: 'integer', unit: 'ชุมชน', required: true }, { name: 'participants_count', label: 'ผู้เข้าร่วมโครงการ', type: 'integer', unit: 'คน', required: true }] },
 ];
 
+
+/**
+ * Pier-style stop number for a service module: "<line>.<stop>", where the line is the
+ * service group's position and the stop is the module's position within that group.
+ * Reference lists (zones, waste types, drain work types) have no stop number.
+ */
+export function stopCode(moduleId) {
+  const module = modules.find(item => item.id === moduleId);
+  if (!module) return '';
+  const line = groups.findIndex(group => group.id === module.group) + 1;
+  const stop = modules.filter(item => item.group === module.group).findIndex(item => item.id === moduleId) + 1;
+  return line && stop ? `${line}.${stop}` : '';
+}
+
+export function lineNumber(groupId) {
+  const index = groups.findIndex(group => group.id === groupId);
+  return index < 0 ? '' : String(index + 1);
+}

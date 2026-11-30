@@ -45,6 +45,19 @@ class SepticPumpingExcelFormTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('remark');
     }
 
+    public function test_list_meta_sums_cover_the_whole_filtered_set_not_one_page(): void
+    {
+        foreach ([['2026-11-02', 11, 19, 9500], ['2026-11-03', 10, 21.5, 10750], ['2026-10-31', 10, 23, 10500]] as [$date, $users, $volume, $fee]) {
+            $this->postJson('/api/activities/septic-pumpings', ['service_date' => $date, 'service_users_count' => $users, 'volume' => $volume, 'fee_amount' => $fee])->assertCreated();
+        }
+
+        $meta = $this->getJson('/api/activities/septic-pumpings?from=2026-11-01&to=2026-11-30&per_page=1')->assertOk()->json('meta');
+        $this->assertSame(2, $meta['total']);
+        $this->assertEquals(21, $meta['sums']['service_users_count']);
+        $this->assertEquals(40.5, $meta['sums']['volume']);
+        $this->assertEquals(20250, $meta['sums']['fee_amount']);
+    }
+
     public function test_required_numbers_still_enforced(): void
     {
         foreach (['service_users_count', 'volume', 'fee_amount'] as $field) {

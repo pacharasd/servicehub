@@ -15,11 +15,15 @@ import { icon } from './icons.js';
  * @param {string} [action=''] - มาร์กอัป HTML สำหรับปุ่มหรือการดำเนินการ
  * @returns {string}
  */
-export function pageHeading(_eyebrow, title, description, action = '') {
+export function pageHeading(_eyebrow, title, description, action = '', code = '', meta = '') {
   return `<div class="mb-5 flex min-w-0 max-w-full flex-col justify-between gap-3 border-b border-line pb-4 sm:mb-6 sm:flex-row sm:items-end">
-    <div class="min-w-0 max-w-full flex-1">
-      <h1 class="type-page-title break-words border-l-[3px] border-[#A8873A] pl-3 text-ink">${esc(title)}</h1>
-      <p class="mt-1 break-words pl-[15px] text-xs leading-relaxed text-muted sm:text-sm">${esc(description)}</p>
+    <div class="flex min-w-0 max-w-full flex-1 items-start gap-3.5">
+      ${code ? `<span class="stop-tag stop-tag-lg" aria-label="หมวดงาน ${esc(code)}">${esc(code)}</span>` : ''}
+      <div class="min-w-0 flex-1">
+        <h1 class="type-page-title break-words text-ink">${esc(title)}</h1>
+        ${meta ? `<p class="mt-1 text-sm text-ink">${esc(meta)}</p>` : ''}
+        <p class="mt-1 break-words text-xs leading-relaxed text-muted sm:text-sm">${esc(description)}</p>
+      </div>
     </div>
     ${action ? `<div class="w-full shrink-0 sm:w-auto">${action}</div>` : ''}
   </div>`;

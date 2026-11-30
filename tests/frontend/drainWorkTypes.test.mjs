@@ -42,8 +42,8 @@ test('drain list preserves all columns, units and legacy types without adding a 
   const html=listPage({module,group,params:new URLSearchParams(),records:[record],references:refs});
   const doc=mount(html);
   for(const label of ['วันเริ่ม','วันที่สิ้นสุด','สถานที่','ประเภทงาน','ระยะทาง','ปริมาณตะกอน']) assert.match(doc.querySelector('thead').textContent,new RegExp(label));
-  assert.match(doc.body.textContent,/100 เมตร/);
-  assert.match(doc.body.textContent,/3.8 ลูกบาศก์เมตร/);
+  assert.ok(doc.querySelector("thead").textContent.includes('(เมตร)'));assert.match(doc.querySelector("tbody").textContent,/100/);
+  assert.ok(doc.querySelector("thead").textContent.includes('(ลูกบาศก์เมตร)'));assert.match(doc.querySelector("tbody").textContent,/3.8/);
   assert.equal(doc.querySelector('select[name="drain_work_type_id"]'),null);
   assert.match(detailPage({module,group,record:{...record,drain_work_type_id:null},references:refs}),/ยังไม่ระบุประเภทงาน/);
   assert.equal(doc.querySelector('script'),null);
