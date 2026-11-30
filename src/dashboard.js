@@ -1,5 +1,6 @@
 import { wastePieChart, distributionChart } from './components/dashboardCharts.js';
 import { renderDatePresets } from './utils/filter.js';
+import { pageHeading } from './utils/layout.js';
 
 const metricUnits = {
   distance_km: 'กิโลเมตร', quantity: 'ลูกบาศก์เมตร', weight: 'กิโลกรัม', sediment_quantity: 'ลูกบาศก์เมตร',
@@ -58,7 +59,6 @@ const groupCorridors = {
   },
 };
 
-const skylineSvg = `<svg class="pointer-events-none hidden h-20 w-auto shrink-0 opacity-90 lg:block" viewBox="0 0 380 80" fill="none" aria-hidden="true"><path d="M0 74h380" stroke="#B7D7D0" stroke-width="2"/><rect x="18" y="34" width="22" height="40" rx="2" fill="#D5EAE5"/><rect x="44" y="20" width="28" height="54" rx="2" fill="#C2E0DA"/><rect x="78" y="42" width="18" height="32" rx="2" fill="#D5EAE5"/><rect x="102" y="14" width="32" height="60" rx="2" fill="#B2D8D0"/><rect x="140" y="28" width="24" height="46" rx="2" fill="#CDE5E0"/><path d="M190 74 L218 22 L224 22 L252 74" stroke="#0F766E" stroke-width="2.5" stroke-opacity="0.45"/><path d="M221 22 V74" stroke="#0F766E" stroke-width="3" stroke-opacity="0.55"/><path d="M221 30 L182 72 M221 38 L194 72 M221 30 L260 72 M221 38 L248 72" stroke="#0F766E" stroke-width="1.2" stroke-opacity="0.35"/><path d="M170 64 H350" stroke="#0F766E" stroke-width="3" stroke-opacity="0.5"/><circle cx="332" cy="58" r="10" fill="#B7D7D0"/><circle cx="352" cy="61" r="8" fill="#CDE5E0"/></svg>`;
 
 const miniBarsSvg = color => `<svg class="h-10 w-12 shrink-0 self-end opacity-85" viewBox="0 0 48 40" fill="none" aria-hidden="true"><rect x="4" y="26" width="7" height="12" rx="2" fill="${color}" fill-opacity="0.25"/><rect x="15" y="18" width="7" height="20" rx="2" fill="${color}" fill-opacity="0.4"/><rect x="26" y="11" width="7" height="27" rx="2" fill="${color}" fill-opacity="0.6"/><rect x="37" y="4" width="7" height="34" rx="2" fill="${color}" fill-opacity="0.85"/></svg>`;
 
@@ -78,23 +78,8 @@ export function dashboardContent({ data, loading, error, params, groups, modules
   const to = params.get('to') || data?.period?.to || '';
   const isFiltered = Boolean(from || to);
   const topControlBand = `
-    <div class="mb-5 overflow-hidden rounded-xl border border-[#DCE8E4] bg-white">
-      <div class="relative flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EFEA] bg-gradient-to-r from-[#ECF7F4] via-[#F5FAF8] to-[#E2F1EC] px-5 py-4">
-        <div class="flex min-w-0 items-center gap-3.5">
-          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#D1EAE2] text-[#0F766E]">${icon('grid', 24)}</span>
-          <div class="min-w-0">
-            <h1 class="type-page-title text-ink">แดชบอร์ดฝ่ายบริการ</h1>
-            <p class="mt-0.5 text-xs text-muted sm:text-sm">ติดตามงานบริการจากฐานข้อมูลจริงตามสิทธิ์ของคุณ แสดงภาพรวมและจำนวนรายการสะสมของทุกหมวดงานตั้งแต่เริ่มระบบ</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-4">
-          ${skylineSvg}
-          <div class="hidden text-right sm:block">
-            <p class="text-sm font-bold text-[#0F4C46]">เทศบาลนครนนทบุรี</p>
-            <p class="text-xs text-muted">“เมืองน่าอยู่ สะอาด ปลอดภัย เพื่อประชาชน”</p>
-          </div>
-        </div>
-      </div>
+    ${pageHeading('', 'แดชบอร์ดฝ่ายบริการ', 'ภาพรวมงานบริการทุกหมวดจากฐานข้อมูลจริง ตามสิทธิ์การเข้าถึงของคุณ')}
+    <div class="mb-5 rounded-xl border border-line bg-white">
       <section aria-labelledby="dashboard-filter-title" class="p-4 sm:px-5 sm:py-3.5">
         <h2 id="dashboard-filter-title" class="sr-only">${isFiltered ? 'ช่วงวันที่ดำเนินงาน' : 'ข้อมูลสะสมทั้งหมดตั้งแต่เริ่มระบบ'}</h2>
         <div class="flex flex-wrap items-end justify-between gap-3">
