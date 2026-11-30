@@ -1,12 +1,3 @@
-/* LINE Seed Sans TH v1.003: original Regular and Bold, SIL OFL 1.1. */
-@font-face {
-  font-family: 'LINE Seed Sans TH'; font-style: normal; font-weight: 400;
-  font-display: swap; src: url('./assets/fonts/line-seed/LINESeedSansTH_W_Rg.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'LINE Seed Sans TH'; font-style: normal; font-weight: 700;
-  font-display: swap; src: url('./assets/fonts/line-seed/LINESeedSansTH_W_Bd.woff2') format('woff2');
-}
 
 :root {
   --type-page-size: 1.75rem; --type-page-mobile-size: 1.5rem;

@@ -15,20 +15,12 @@
     "file": "assets/ibm-plex-sans-thai-thai-700-normal-0moayseG.woff2",
     "src": "src/assets/fonts/ibm-plex-sans-thai-thai-700-normal.woff2"
   },
-  "src/assets/fonts/line-seed/LINESeedSansTH_W_Bd.woff2": {
-    "file": "assets/LINESeedSansTH_W_Bd-Dc6pt85o.woff2",
-    "src": "src/assets/fonts/line-seed/LINESeedSansTH_W_Bd.woff2"
-  },
-  "src/assets/fonts/line-seed/LINESeedSansTH_W_Rg.woff2": {
-    "file": "assets/LINESeedSansTH_W_Rg-CuG6T33m.woff2",
-    "src": "src/assets/fonts/line-seed/LINESeedSansTH_W_Rg.woff2"
-  },
   "src/assets/nonthaburi-logo.png": {
     "file": "assets/nonthaburi-logo-BUg5neRh.png",
     "src": "src/assets/nonthaburi-logo.png"
   },
   "src/auth.css": {
-    "file": "assets/auth-CCJVU6EJ.css",
+    "file": "assets/auth-DpTeyI9u.css",
     "src": "src/auth.css",
     "isEntry": true,
     "name": "auth",
@@ -38,17 +30,15 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-2pa79kmu.js",
+    "file": "assets/main-xqEVZ3ST.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
     "css": [
-      "assets/auth-CCJVU6EJ.css"
+      "assets/auth-DpTeyI9u.css"
     ],
     "assets": [
       "assets/nonthaburi-logo-BUg5neRh.png",
-      "assets/LINESeedSansTH_W_Rg-CuG6T33m.woff2",
-      "assets/LINESeedSansTH_W_Bd-Dc6pt85o.woff2",
       "assets/ibm-plex-sans-thai-thai-400-normal-Bt1rR4gi.woff2",
       "assets/ibm-plex-sans-thai-latin-400-normal-CwmoKdEh.woff2",
       "assets/ibm-plex-sans-thai-thai-700-normal-0moayseG.woff2",
