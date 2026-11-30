@@ -423,12 +423,12 @@ export function openUserDrawer({ mode, user = null, trigger = null, toastFn = sh
         <div>
           <label for="um-new-password" class="mb-1.5 block text-sm font-semibold text-ink">รหัสผ่านใหม่ <span class="text-red-500">*</span></label>
           <div class="relative">
-            <input id="um-new-password" name="password" type="password" autocomplete="new-password" class="field pr-12 font-mono" required minlength="8" aria-describedby="um-password-error">
+            <input id="um-new-password" name="password" type="password" autocomplete="new-password" class="field pr-12 font-mono" required minlength="7" aria-describedby="um-password-error">
             <button type="button" data-action="toggle-pwd-visibility" data-target="um-new-password" class="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-xl text-muted transition hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary/20" aria-label="แสดงรหัสผ่าน" aria-pressed="false" aria-controls="um-new-password">
               ${icon('eye', 18)}
             </button>
           </div>
-          <p id="um-password-error" class="mt-1 text-xs text-muted" role="alert">ความยาวอย่างน้อย 8 ตัวอักษร</p>
+          <p id="um-password-error" class="mt-1 text-xs text-muted" role="alert">ความยาวอย่างน้อย 7 ตัวอักษร</p>
           <button type="button" id="um-gen-pw-btn" class="mt-2 text-xs font-semibold text-primary hover:underline">สุ่มรหัสผ่านปลอดภัย</button>
         </div>
       ` : `
@@ -457,12 +457,12 @@ export function openUserDrawer({ mode, user = null, trigger = null, toastFn = sh
         <div>
           <label for="um-password" class="mb-1.5 block text-sm font-semibold text-ink">รหัสผ่านเริ่มต้น <span class="text-red-500">*</span></label>
           <div class="relative">
-            <input id="um-password" name="password" type="password" autocomplete="new-password" class="field pr-12 font-mono" required minlength="8" aria-describedby="um-password-error">
+            <input id="um-password" name="password" type="password" autocomplete="new-password" class="field pr-12 font-mono" required minlength="7" aria-describedby="um-password-error">
             <button type="button" data-action="toggle-pwd-visibility" data-target="um-password" class="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-xl text-muted transition hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary/20" aria-label="แสดงรหัสผ่าน" aria-pressed="false" aria-controls="um-password">
               ${icon('eye', 18)}
             </button>
           </div>
-          <p id="um-password-error" class="mt-1 text-xs text-muted" role="alert">ความยาวอย่างน้อย 8 ตัวอักษร</p>
+          <p id="um-password-error" class="mt-1 text-xs text-muted" role="alert">ความยาวอย่างน้อย 7 ตัวอักษร</p>
           <button type="button" id="um-gen-init-pw-btn" class="mt-2 text-xs font-semibold text-primary hover:underline">สุ่มรหัสผ่านปลอดภัย</button>
         </div>` : ''}
       `}
@@ -516,7 +516,7 @@ export function openUserDrawer({ mode, user = null, trigger = null, toastFn = sh
     errAlert.textContent = '';
     content.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.removeAttribute('aria-invalid'));
     content.querySelectorAll('#um-password-error').forEach((el) => {
-      el.textContent = 'ความยาวอย่างน้อย 8 ตัวอักษร';
+      el.textContent = 'ความยาวอย่างน้อย 7 ตัวอักษร';
       el.classList.remove('text-red-600');
       el.classList.add('text-muted');
     });

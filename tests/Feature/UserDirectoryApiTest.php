@@ -468,14 +468,14 @@ class UserDirectoryApiTest extends TestCase
             ->assertJsonValidationErrors(['username']);
     }
 
-    public function test_create_user_rejects_password_less_than_8_characters(): void
+    public function test_create_user_rejects_password_less_than_7_characters(): void
     {
         $admin = $this->createAdmin();
 
         $payload = [
             'name' => 'ผู้ทดสอบ รหัสผ่านสั้น',
             'username' => 'short.pass.user',
-            'password' => 'Pass123', // 7 characters
+            'password' => 'Pass12', // 6 characters
             'role' => 'staff',
         ];
 

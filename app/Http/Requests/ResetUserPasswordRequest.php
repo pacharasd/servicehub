@@ -32,7 +32,7 @@ class ResetUserPasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'password' => ['required', 'string', 'min:8', 'max:128'],
+            'password' => ['required', 'string', 'min:7', 'max:128'],
         ];
     }
 
@@ -46,7 +46,7 @@ class ResetUserPasswordRequest extends FormRequest
         return [
             'password.required' => 'กรุณากรอกรหัสผ่านใหม่',
             'password.string' => 'รหัสผ่านต้องเป็นข้อความ',
-            'password.min' => 'รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร',
+            'password.min' => 'รหัสผ่านต้องมีความยาวอย่างน้อย 7 ตัวอักษร',
         ];
     }
 

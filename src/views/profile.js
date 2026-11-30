@@ -82,7 +82,7 @@ export function profilePage() {
           </div>
           <div>
             <h2 id="profile-pwd-heading" class="text-base font-bold text-ink">เปลี่ยนรหัสผ่านส่วนตัว</h2>
-            <p class="text-xs text-muted">รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร</p>
+            <p class="text-xs text-muted">รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 7 ตัวอักษร</p>
           </div>
         </div>
 
@@ -106,7 +106,7 @@ export function profilePage() {
               </button>
             </div>
             <div class="relative">
-              <input id="profile-new-pwd" name="password" type="password" required minlength="8" autocomplete="new-password" class="field w-full pr-12" placeholder="รหัสผ่านใหม่ไม่น้อยกว่า 8 ตัวอักษร">
+              <input id="profile-new-pwd" name="password" type="password" required minlength="7" autocomplete="new-password" class="field w-full pr-12" placeholder="รหัสผ่านใหม่ไม่น้อยกว่า 7 ตัวอักษร">
               <button type="button" data-action="toggle-pwd" data-target="profile-new-pwd" class="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-xl text-muted transition hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary/20" aria-label="แสดงรหัสผ่าน" aria-pressed="false" aria-controls="profile-new-pwd">
                 ${icon('eye', 18)}
               </button>
@@ -117,7 +117,7 @@ export function profilePage() {
           <div>
             <label for="profile-confirm-pwd" class="mb-1 block text-sm font-semibold text-ink">ยืนยันรหัสผ่านใหม่ <span class="text-red-500">*</span></label>
             <div class="relative">
-              <input id="profile-confirm-pwd" name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" class="field w-full pr-12" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+              <input id="profile-confirm-pwd" name="password_confirmation" type="password" required minlength="7" autocomplete="new-password" class="field w-full pr-12" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
               <button type="button" data-action="toggle-pwd" data-target="profile-confirm-pwd" class="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-xl text-muted transition hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary/20" aria-label="แสดงรหัสผ่าน" aria-pressed="false" aria-controls="profile-confirm-pwd">
                 ${icon('eye', 18)}
               </button>
@@ -260,8 +260,8 @@ export function attachProfileEvents({ toastFn = showToast, onNameUpdated } = {})
       currError.classList.remove('hidden');
       hasClientError = true;
     }
-    if (!newInput.value || newInput.value.length < 8) {
-      newError.textContent = 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร';
+    if (!newInput.value || newInput.value.length < 7) {
+      newError.textContent = 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 7 ตัวอักษร';
       newError.classList.remove('hidden');
       hasClientError = true;
     }

@@ -48,7 +48,7 @@ class StoreUserRequest extends FormRequest
             'password' => [
                 'required',
                 'string',
-                'min:8',
+                'min:7',
                 'max:128',
                 function ($attribute, $value, $fail) {
                     if (trim((string) $value) === '') {
@@ -94,7 +94,7 @@ class StoreUserRequest extends FormRequest
             'username.unique' => 'ชื่อผู้ใช้นี้มีอยู่ในระบบแล้ว',
             'password.required' => 'กรุณากรอกรหัสผ่าน',
             'password.string' => 'รหัสผ่านต้องเป็นข้อความ',
-            'password.min' => 'รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร',
+            'password.min' => 'รหัสผ่านต้องมีความยาวอย่างน้อย 7 ตัวอักษร',
             'role.required' => 'กรุณาเลือกบทบาทการใช้งาน',
             'role.string' => 'บทบาทต้องเป็นข้อความ',
             'role.exists' => 'บทบาทที่เลือกไม่ถูกต้อง',
