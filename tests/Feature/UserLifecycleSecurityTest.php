@@ -600,7 +600,7 @@ class UserLifecycleSecurityTest extends TestCase
     // GROUP 6: FOREIGN KEY INTEGRITY & HARD DELETE PREVENTION (R3)
     // =========================================================================
 
-    public function test_user_with_activity_records_in_road_washings_cannot_be_hard_deleted(): void
+    public function test_user_with_activity_records_in_road_washings_can_be_hard_deleted(): void
     {
         $worker = $this->createUserWithRole('staff');
         $zoneId = DB::table('cleaning_zones')->value('id') ?? 1;
@@ -617,17 +617,11 @@ class UserLifecycleSecurityTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        // Attempt hard deletion of user
-        $deletionFailed = false;
-        try {
-            $worker->delete();
-        } catch (QueryException $e) {
-            $deletionFailed = true;
-        }
+        $worker->delete();
 
-        // Must fail due to restrictOnDelete foreign key constraint
-        $this->assertTrue($deletionFailed, 'Hard deletion of user with activity records must be blocked by foreign key constraint');
-        $this->assertDatabaseHas('users', ['id' => $worker->id]);
+        // Hard delete is allowed; activity records stay with authorship nulled
+        $this->assertDatabaseMissing('users', ['id' => $worker->id]);
+        $this->assertSame(1, DB::table('road_washings')->whereNull('created_by')->whereNull('updated_by')->count());
     }
 
     public function test_deactivation_is_successful_lifecycle_conclusion_preserving_activity_records(): void

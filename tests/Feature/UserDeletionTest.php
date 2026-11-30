@@ -76,7 +76,7 @@ class UserDeletionTest extends TestCase
         $this->addWashing($target);
         DB::table('sessions')->insert(['id' => 'sess-x', 'user_id' => $target->id, 'payload' => '', 'last_activity' => time()]);
 
-        $this->actingAs($admin)->deleteJson('/api/users/'.$target->id)
+        $this->withSession(['auth_version' => 0])->actingAs($admin, 'web')->deleteJson('/api/users/'.$target->id)
             ->assertOk()->assertJson(['message' => 'ลบบัญชีผู้ใช้เรียบร้อยแล้ว']);
 
         $this->assertDatabaseMissing('users', ['id' => $target->id]);
@@ -92,7 +92,7 @@ class UserDeletionTest extends TestCase
         $admin = $this->userWithRole('super-admin');
         $this->userWithRole('super-admin');
 
-        $this->actingAs($admin)->deleteJson('/api/users/'.$admin->id)
+        $this->withSession(['auth_version' => 0])->actingAs($admin, 'web')->deleteJson('/api/users/'.$admin->id)
             ->assertStatus(422)->assertJsonFragment(['ไม่สามารถลบบัญชีของตนเองได้']);
         $this->assertDatabaseHas('users', ['id' => $admin->id]);
     }
@@ -104,7 +104,7 @@ class UserDeletionTest extends TestCase
         $sole = $this->userWithRole('admin');
         User::role(['super-admin', 'admin'])->whereKeyNot($sole->id)->get()->each->delete();
 
-        $this->actingAs($operator->fresh())->deleteJson('/api/users/'.$sole->id)
+        $this->withSession(['auth_version' => 0])->actingAs($operator->fresh(), 'web')->deleteJson('/api/users/'.$sole->id)
             ->assertStatus(422)->assertJsonFragment(['ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้']);
         $this->assertDatabaseHas('users', ['id' => $sole->id]);
     }
@@ -114,13 +114,13 @@ class UserDeletionTest extends TestCase
         $staff = $this->userWithRole('staff');
         $target = $this->userWithRole('staff');
 
-        $this->actingAs($staff)->deleteJson('/api/users/'.$target->id)->assertForbidden();
+        $this->withSession(['auth_version' => 0])->actingAs($staff, 'web')->deleteJson('/api/users/'.$target->id)->assertForbidden();
         $this->assertDatabaseHas('users', ['id' => $target->id]);
     }
 
     public function test_missing_user_returns_404(): void
     {
         $admin = $this->userWithRole('super-admin');
-        $this->actingAs($admin)->deleteJson('/api/users/999999')->assertNotFound();
+        $this->withSession(['auth_version' => 0])->actingAs($admin, 'web')->deleteJson('/api/users/999999')->assertNotFound();
     }
 }

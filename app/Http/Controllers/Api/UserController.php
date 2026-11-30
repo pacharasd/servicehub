@@ -206,6 +206,37 @@ class UserController extends Controller
     }
 
     /**
+     * Permanently delete a user account. Activity authorship becomes null.
+     */
+    public function destroy(Request $request, User $user): JsonResponse
+    {
+        Gate::authorize('delete', $user);
+
+        if ($user->id === $request->user()->id) {
+            throw ValidationException::withMessages([
+                'user' => ['ไม่สามารถลบบัญชีของตนเองได้'],
+            ]);
+        }
+
+        if ($user->hasRole(['super-admin', 'admin'])
+            && User::role(['super-admin', 'admin'])->whereKeyNot($user->id)->doesntExist()) {
+            throw ValidationException::withMessages([
+                'user' => ['ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้'],
+            ]);
+        }
+
+        DB::transaction(function () use ($request, $user) {
+            AuditLogService::logUserDeleted($user, $request->user());
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->syncRoles([]);
+            $user->syncPermissions([]);
+            $user->delete();
+        });
+
+        return response()->json(['message' => 'ลบบัญชีผู้ใช้เรียบร้อยแล้ว']);
+    }
+
+    /**
      * Administrative password reset with auth_version bump.
      */
     public function resetPassword(ResetUserPasswordRequest $request, User $user): JsonResponse

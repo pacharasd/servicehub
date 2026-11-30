@@ -240,18 +240,18 @@ class SecurityChallengerM1Test extends TestCase
     // 3. HARD DELETE PROTECTION PROBES
     // =========================================================================
 
-    public function test_http_delete_route_does_not_exist(): void
+    public function test_http_delete_route_deletes_user(): void
     {
         $superAdmin = $this->createSuperAdmin();
         $staff = $this->createStaff();
 
         $response = $this->actingAsUser($superAdmin)->deleteJson("/api/users/{$staff->id}");
 
-        // Endpoint must not support DELETE method (404 or 405)
-        $this->assertContains($response->status(), [404, 405]);
+        $response->assertOk();
+        $this->assertDatabaseMissing('users', ['id' => $staff->id]);
     }
 
-    public function test_foreign_key_restricts_delete_across_operational_tables(): void
+    public function test_hard_delete_nulls_authorship_across_operational_tables(): void
     {
         $worker = $this->createStaff();
         $zoneId = DB::table('cleaning_zones')->value('id') ?? 1;
@@ -268,15 +268,11 @@ class SecurityChallengerM1Test extends TestCase
             'updated_at' => now(),
         ]);
 
-        $blocked = false;
-        try {
-            $worker->delete();
-        } catch (QueryException $e) {
-            $blocked = true;
-        }
+        $worker->delete();
 
-        $this->assertTrue($blocked, 'Foreign key restrictOnDelete in operational tables must block hard delete');
-        $this->assertDatabaseHas('users', ['id' => $worker->id]);
+        // Hard delete is allowed; activity records stay with authorship nulled
+        $this->assertDatabaseMissing('users', ['id' => $worker->id]);
+        $this->assertSame(1, DB::table('road_washings')->whereNull('created_by')->whereNull('updated_by')->count());
     }
 
     // =========================================================================

@@ -129,10 +129,10 @@ class UserPolicy
 
     /**
      * Determine whether the operator can permanently delete a user account.
-     * Hard deletion is strictly barred across all roles to protect foreign keys.
+     * Same rules as toggling status; self and last-administrator guards live in the controller.
      */
     public function delete(User $user, User $model): bool
     {
-        return false;
+        return $this->toggleStatus($user, $model);
     }
 }

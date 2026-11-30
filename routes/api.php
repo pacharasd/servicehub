@@ -36,6 +36,7 @@ Route::middleware(['web', 'auth', EnsureActiveAccount::class])->group(function (
     Route::put('/users/{user}', [UserController::class, 'update'])->name('api.users.update');
     Route::patch('/users/{user}/status', [UserController::class, 'toggleStatus'])->name('api.users.status');
     Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('api.users.reset-password');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('api.users.destroy');
 
     Route::get('/roles', [RoleController::class, 'index'])->name('api.roles.index');
 });

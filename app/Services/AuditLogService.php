@@ -76,6 +76,24 @@ class AuditLogService
     }
 
     /**
+     * Log permanent deletion of a user account, keeping who it was.
+     */
+    public static function logUserDeleted(User $targetUser, ?User $actor = null): AuditLog
+    {
+        return self::record(
+            action: 'user.deleted',
+            targetUser: $targetUser,
+            before: [
+                'username' => $targetUser->username,
+                'name' => $targetUser->name,
+                'roles' => $targetUser->getRoleNames()->all(),
+            ],
+            after: null,
+            actorId: $actor?->id
+        );
+    }
+
+    /**
      * Log administrative password reset without exposing the password.
      */
     public static function logUserPasswordReset(User $targetUser, ?User $actor = null): AuditLog

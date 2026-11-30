@@ -289,7 +289,7 @@ class UserManagementScenarioTest extends TestCase
      * 5. Worker is marked inactive; road_washings activity records remain completely intact.
      * 6. User directory with status=inactive displays the deactivated worker.
      */
-    public function test_scenario_4_activity_data_protection_against_deletion(): void
+    public function test_scenario_4_deactivation_preserves_activity_data(): void
     {
         $admin = $this->createAdmin();
 
@@ -314,17 +314,6 @@ class UserManagementScenarioTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-
-        // 2 & 3. Hard delete attempt must fail due to foreign key integrity
-        $deleteBlocked = false;
-        try {
-            $worker->delete();
-        } catch (QueryException $e) {
-            $deleteBlocked = true;
-        }
-
-        $this->assertTrue($deleteBlocked, 'Hard delete of user with activity records must be blocked');
-        $this->assertDatabaseHas('users', ['id' => $worker->id]);
 
         // 4. Standard lifecycle: Deactivate worker
         $deactivateResponse = $this->actingAsUser($admin)->patchJson("/api/users/{$worker->id}/status", [
