@@ -93,14 +93,14 @@ test('design tokens meet text contrast and responsive rules stay explicit withou
     const c=hex.match(/[a-f\d]{2}/gi).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
     return c[0]*.2126+c[1]*.7152+c[2]*.0722;
   };
-  for(const [fg,bg] of [['0F766E','FFFFFF'],['52676B','F8FAF9'],['16313A','F8FAF9'],['115E59','E6F3F0'],['166534','FFFFFF'],['92400E','FFFFFF'],['B91C1C','FFFFFF'],['075985','FFFFFF']]) {
+  for(const [fg,bg] of [['0B4D45','FFFFFF'],['55645F','F5F6F3'],['1B2B27','F5F6F3'],['FFFFFF','0B4D45'],['083B35','E9EFEB'],['55645F','F7F8F5'],['166534','FFFFFF'],['92400E','FFFFFF'],['B91C1C','FFFFFF'],['075985','FFFFFF']]) {
     const a=luminance(fg),b=luminance(bg);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,fg);
   }
   assert.match(css,/width: 296px/);assert.match(css,/width: 72px/);assert.match(css,/min-width: 1024px/);
   assert.match(css,/prefers-reduced-motion/);assert.match(css,/font-display: swap/);
   assert.equal((css.match(/@font-face/g)||[]).length,4);
   const typography=await readFile(new URL('../../src/typography.css',import.meta.url),'utf8');
-  assert.equal((typography.match(/@font-face/g)||[]).length,2);
+  assert.equal((typography.match(/@font-face/g)||[]).length,0);
 });
 
 test('page loading, completion and navigation preserve sidebar nodes, scroll, focus and collapse state', async () => {
