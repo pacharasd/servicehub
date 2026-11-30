@@ -207,6 +207,7 @@ export function userTable(users, meta) {
                       ${canUpdate ? `<button type="button" data-action="um-edit-user" data-id="${esc(String(u.id))}" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-semibold text-ink hover:bg-canvas" aria-label="แก้ไข ${esc(u.name)}">${icon('edit', 15)}แก้ไข</button>` : ''}
                       ${canDisable && !isSelf ? `<button type="button" data-action="um-toggle-status" data-id="${esc(String(u.id))}" data-active="${isActive ? '1' : '0'}" data-name="${esc(u.name)}" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-semibold ${isActive ? 'text-[#b91c1c] hover:bg-red-50' : 'text-[#156e3a] hover:bg-[#eef7f2]'}" aria-label="${isActive ? 'ระงับ' : 'เปิดใช้'} ${esc(u.name)}">${isActive ? icon('close', 15) : icon('check', 15)}${isActive ? 'ระงับ' : 'เปิดใช้'}</button>` : ''}
                       ${canReset && !isSelf ? `<button type="button" data-action="um-reset-password" data-id="${esc(String(u.id))}" data-name="${esc(u.name)}" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-semibold text-muted hover:bg-canvas" aria-label="รีเซ็ตรหัสผ่าน ${esc(u.name)}">${icon('logout', 15)}รีเซ็ต</button>` : ''}
+                      ${canDisable && !isSelf ? `<button type="button" data-action="um-delete-user" data-id="${esc(String(u.id))}" data-name="${esc(u.name)}" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 px-2.5 text-xs font-semibold text-[#b91c1c] hover:bg-red-50" aria-label="ลบบัญชี ${esc(u.name)}">${icon('trash', 15)}ลบ</button>` : ''}
                     </div>
                   </td>` : ''}
                 </tr>
@@ -377,6 +378,31 @@ export function attachUserEvents(root, toastFn = showToast) {
         await fetchUsers(toastFn);
       } catch (err) {
         toastFn(err.message || 'ไม่สามารถเปลี่ยนสถานะผู้ใช้ได้', 'error');
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Permanent delete with confirm modal
+  root.querySelectorAll('[data-action="um-delete-user"]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const confirmed = await showConfirmModal({
+        title: 'ยืนยันการลบบัญชีถาวร',
+        message: `ลบบัญชี "${btn.dataset.name}" ถาวรใช่หรือไม่? งานที่บัญชีนี้บันทึกไว้จะไม่แสดงชื่อผู้บันทึก และไม่สามารถย้อนกลับได้`,
+        confirmText: 'ลบบัญชี',
+        variant: 'danger',
+        iconName: 'trash',
+      });
+      if (!confirmed) return;
+
+      btn.disabled = true;
+      try {
+        const baseUrl = window.serviceHubUrls?.apiUsers || '/api/users';
+        const res = await apiRequest(`${baseUrl}/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+        toastFn(res?.message || 'ลบบัญชีผู้ใช้เรียบร้อยแล้ว');
+        await fetchUsers(toastFn);
+      } catch (err) {
+        toastFn(err.errors?.user?.[0] || err.message || 'ไม่สามารถลบบัญชีผู้ใช้ได้', 'error');
         btn.disabled = false;
       }
     });
