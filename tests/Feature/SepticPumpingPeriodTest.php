@@ -55,7 +55,7 @@ class SepticPumpingPeriodTest extends TestCase
         }
         $this->postJson('/api/activities/septic-pumpings', array_diff_key($body, ['service_users_count' => true]))->assertUnprocessable()->assertJsonValidationErrors(['service_users_count']);
         $id = $this->postJson('/api/activities/septic-pumpings', $body)->assertCreated()->json('data.id');
-        $this->getJson('/api/activities/septic-pumpings/'.$id)->assertOk()->assertJsonPath('data.end_date', '2026-10-01')->assertJsonPath('data.service_users_count', 5);
+        $this->getJson('/api/activities/septic-pumpings/'.$id)->assertOk()->assertJsonPath('data.end_date', null)->assertJsonPath('data.service_users_count', 5);
         $this->putJson('/api/activities/septic-pumpings/'.$id, [...$body, 'end_date' => '2026-10-01', 'service_users_count' => 1])->assertOk();
         $this->postJson('/api/activities/septic-pumpings', [...$body, 'service_date' => '2026-10-02'])->assertCreated();
         $this->getJson('/api/activities/septic-pumpings?q=2026-10&from=2026-10-01&to=2026-10-02&per_page=1&page=2')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.id', $id);

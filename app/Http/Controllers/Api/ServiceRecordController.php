@@ -116,8 +116,6 @@ class ServiceRecordController extends Controller
     private function payload(array $validated, string $module): array
     {
         if ($module === 'septic-pumpings') {
-            // One row per day (matches the Excel sheet); end_date mirrors service_date for date-range reports.
-            $validated['end_date'] = $validated['service_date'];
             $validated['remark'] = ($validated['remark'] ?? null) ?: null;
         }
 

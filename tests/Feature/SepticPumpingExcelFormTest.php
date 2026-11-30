@@ -25,13 +25,14 @@ class SepticPumpingExcelFormTest extends TestCase
         return ['service_date' => '2026-10-02', 'service_users_count' => 9, 'volume' => 13.5, 'fee_amount' => 6750];
     }
 
-    public function test_single_date_without_end_date_and_end_date_follows_service_date(): void
+    public function test_end_date_is_no_longer_stored_and_legacy_value_is_untouched(): void
     {
-        $id = $this->postJson('/api/activities/septic-pumpings', $this->body())->assertCreated()->json('data.id');
-        $this->assertDatabaseHas('septic_pumpings', ['id' => $id, 'end_date' => '2026-10-02', 'remark' => null]);
+        $id = $this->postJson('/api/activities/septic-pumpings', [...$this->body(), 'end_date' => '2026-12-31'])->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('septic_pumpings', ['id' => $id, 'end_date' => null, 'remark' => null]);
 
-        $this->putJson('/api/activities/septic-pumpings/'.$id, [...$this->body(), 'service_date' => '2026-10-03'])->assertOk();
-        $this->assertDatabaseHas('septic_pumpings', ['id' => $id, 'service_date' => '2026-10-03', 'end_date' => '2026-10-03']);
+        $legacy = \Illuminate\Support\Facades\DB::table('septic_pumpings')->insertGetId([...$this->body(), 'service_date' => '2026-08-01', 'end_date' => '2026-08-31']);
+        $this->putJson('/api/activities/septic-pumpings/'.$legacy, [...$this->body(), 'service_date' => '2026-08-01'])->assertOk();
+        $this->assertDatabaseHas('septic_pumpings', ['id' => $legacy, 'service_date' => '2026-08-01', 'end_date' => '2026-08-31']);
     }
 
     public function test_remark_is_optional_saved_searchable_and_limited(): void
