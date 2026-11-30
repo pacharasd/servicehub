@@ -152,7 +152,7 @@ class UserProfileTest extends TestCase
             ->assertJsonValidationErrors('current_password');
     }
 
-    public function test_change_password_rejects_password_less_than_15_characters(): void
+    public function test_change_password_rejects_password_less_than_8_characters(): void
     {
         $user = $this->createStaff('OriginalPassword123!');
 
@@ -160,8 +160,8 @@ class UserProfileTest extends TestCase
             ->actingAs($user, 'web')
             ->putJson('/api/profile/password', [
                 'current_password' => 'OriginalPassword123!',
-                'password' => 'ShortPass1234!', // 14 chars
-                'password_confirmation' => 'ShortPass1234!',
+                'password' => 'Short1!', // 7 chars
+                'password_confirmation' => 'Short1!',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('password');

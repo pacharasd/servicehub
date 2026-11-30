@@ -59,12 +59,12 @@ class ProfileController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'string', 'current_password'],
-            'password' => ['required', 'string', 'min:15', 'max:255', 'confirmed', 'different:current_password'],
+            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed', 'different:current_password'],
         ], [
             'current_password.required' => 'กรุณาระบุรหัสผ่านปัจจุบัน',
             'current_password.current_password' => 'รหัสผ่านปัจจุบันไม่ถูกต้อง',
             'password.required' => 'กรุณาระบุรหัสผ่านใหม่',
-            'password.min' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 15 ตัวอักษร',
+            'password.min' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร',
             'password.max' => 'รหัสผ่านใหม่ต้องมีความยาวไม่เกิน 255 ตัวอักษร',
             'password.confirmed' => 'รหัสผ่านยืนยันไม่ตรงกับรหัสผ่านใหม่',
             'password.different' => 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน',
