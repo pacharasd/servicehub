@@ -148,7 +148,7 @@ export function zoneDetailPage({ zone }) {
           <dd class="mt-1 font-bold">${number(usage)} รายการ</dd>
         </div>
       </dl>
-      ${referenced ? `<p class="mt-6 rounded-xl border border-[#d7eadd] bg-[#f0f8f2] p-4 text-sm text-primary-dark">เขตนี้ยังมีรายการล้างถนนอ้างอิงอยู่ รวมถึงรายการที่ลบออกจากหน้าจอ จึงไม่สามารถลบเขตได้</p>` : ''}
+      ${referenced ? `<p class="mt-6 rounded-xl border border-[#d7eadd] bg-[#EEF2EF] p-4 text-sm text-primary-dark">เขตนี้ยังมีรายการล้างถนนอ้างอิงอยู่ รวมถึงรายการที่ลบออกจากหน้าจอ จึงไม่สามารถลบเขตได้</p>` : ''}
     </section>
   `;
 }
@@ -280,7 +280,7 @@ export function wasteTypeDetailPage({ wasteType }) {
           <dd class="mt-1 font-bold">${number(usage)} รายการ</dd>
         </div>
       </dl>
-      ${referenced ? `<p class="mt-6 rounded-xl border border-[#d7eadd] bg-[#f0f8f2] p-4 text-sm text-primary-dark">ประเภทนี้ยังมีรายการมูลฝอยอ้างอิงอยู่ รวมถึงรายการที่ลบออกจากหน้าจอ จึงไม่สามารถลบประเภทได้</p>` : ''}
+      ${referenced ? `<p class="mt-6 rounded-xl border border-[#d7eadd] bg-[#EEF2EF] p-4 text-sm text-primary-dark">ประเภทนี้ยังมีรายการมูลฝอยอ้างอิงอยู่ รวมถึงรายการที่ลบออกจากหน้าจอ จึงไม่สามารถลบประเภทได้</p>` : ''}
     </section>
   `;
 }

@@ -47,11 +47,11 @@ export function auditPage({ params, auditRows: rows = auditRows, auditMeta: meta
       </div>
       <form id="audit-filter" class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.2fr)_150px_140px_140px_auto_auto] sm:items-end">
         <div>
-          <label for="audit-q" class="mb-1.5 block text-xs font-bold text-[#52665d]">ค้นหา</label>
+          <label for="audit-q" class="mb-1.5 block text-xs font-bold text-[#55645F]">ค้นหา</label>
           <input id="audit-q" class="field" name="q" value="${esc(q)}" placeholder="พิมพ์ค้นหาคำ หรือชื่อผู้ใช้..." data-action="live-filter" autocomplete="off">
         </div>
         <div>
-          <label for="audit-action" class="mb-1.5 block text-xs font-bold text-[#52665d]">การกระทำ</label>
+          <label for="audit-action" class="mb-1.5 block text-xs font-bold text-[#55645F]">การกระทำ</label>
           <select id="audit-action" name="action" class="field master-native-select" data-action="live-filter">
             <option value="all" ${action === 'all' ? 'selected' : ''}>ทุกการกระทำ</option>
             <option value="created" ${action === 'created' ? 'selected' : ''}>สร้างข้อมูล (create)</option>
@@ -61,11 +61,11 @@ export function auditPage({ params, auditRows: rows = auditRows, auditMeta: meta
           </select>
         </div>
         <div>
-          <label for="audit-from" class="mb-1.5 block text-xs font-bold text-[#52665d]">ตั้งแต่วันที่</label>
+          <label for="audit-from" class="mb-1.5 block text-xs font-bold text-[#55645F]">ตั้งแต่วันที่</label>
           <input id="audit-from" class="field" type="date" name="from" value="${esc(from)}" data-action="live-filter">
         </div>
         <div>
-          <label for="audit-to" class="mb-1.5 block text-xs font-bold text-[#52665d]">ถึงวันที่</label>
+          <label for="audit-to" class="mb-1.5 block text-xs font-bold text-[#55645F]">ถึงวันที่</label>
           <input id="audit-to" class="field" type="date" name="to" value="${esc(to)}" data-action="live-filter">
         </div>
         <button type="submit" class="min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-white hover:bg-primary-dark">ค้นหา</button>

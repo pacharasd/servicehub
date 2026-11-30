@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" href="{{ asset('images/nonthaburi-logo.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/favicon-192x192.png') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ \Illuminate\Support\Facades\Vite::asset('src/assets/fonts/line-seed/LINESeedSansTH_W_Rg.woff2', 'dist') }}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ \Illuminate\Support\Facades\Vite::asset('src/assets/fonts/ibm-plex-sans-thai-thai-400-normal.woff2', 'dist') }}">
     @vite('src/main.js', 'dist')
 </head>
 <body>

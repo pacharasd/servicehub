@@ -12,57 +12,22 @@ const metricNames = {
   fertilizer_remaining_latest: 'ปุ๋ยคงเหลือล่าสุด',
 };
 
+// One formal municipal-green treatment for every service group; groups are told apart by name, not colour.
+const corridorBase = {
+  top: 'border-t-2 border-t-[#0B4D45]',
+  headerBg: 'bg-[#F3F5F2] border-b border-line',
+  softIcon: 'bg-[#EEF2EF] text-ink',
+  band: 'border-l-2 border-[#A8873A] bg-[#F7F8F5] text-ink',
+  iconText: 'text-muted',
+};
 const groupCorridors = {
-  cleaning: {
-    top: 'border-t-4 border-t-[#0F766E]',
-    headerBg: 'bg-gradient-to-r from-[#ECFDF5] via-[#F2FBF7] to-white border-b border-[#D5ECE4]',
-    circle: 'bg-[#0F766E] text-white',
-    softIcon: 'bg-[#E6F4F0] text-[#0F766E]',
-    pill: 'bg-[#E6F4F0] text-[#0F766E] hover:bg-[#D1EAE6]',
-    band: 'bg-[#ECF6F3] text-[#0F766E]',
-    iconText: 'text-[#0F766E]',
-    groupIcon: 'truck',
-    subtitle: 'ดูแลความสะอาดถนน คลองสาธารณะ และพื้นที่สาธารณะ',
-  },
-  waste: {
-    top: 'border-t-4 border-t-[#1D4ED8]',
-    headerBg: 'bg-gradient-to-r from-[#EFF6FF] via-[#F5F9FF] to-white border-b border-[#DBEAFE]',
-    circle: 'bg-[#1D4ED8] text-white',
-    softIcon: 'bg-[#DBEAFE] text-[#1D4ED8]',
-    pill: 'bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]',
-    band: 'bg-[#F0F7FF] text-[#1D4ED8]',
-    iconText: 'text-[#1D4ED8]',
-    groupIcon: 'recycle',
-    subtitle: 'จัดเก็บ ขนส่ง และกำจัดขยะมูลฝอยอย่างถูกต้อง',
-  },
-  sanitation: {
-    top: 'border-t-4 border-t-[#D97706]',
-    headerBg: 'bg-gradient-to-r from-[#FFFBEB] via-[#FEF9E7] to-white border-b border-[#FDE68A]',
-    circle: 'bg-[#D97706] text-white',
-    softIcon: 'bg-[#FEF3C7] text-[#D97706]',
-    pill: 'bg-[#FEF3C7] text-[#B45309] hover:bg-[#FDE68A]',
-    band: 'bg-[#FEF9EC] text-[#B45309]',
-    iconText: 'text-[#D97706]',
-    groupIcon: 'truck',
-    subtitle: 'สูบ ขนส่ง และบำบัดสิ่งปฏิกูลตามมาตรฐาน',
-  },
-  projects: {
-    top: 'border-t-4 border-t-[#6D28D9]',
-    headerBg: 'bg-gradient-to-r from-[#F5F3FF] via-[#FAF8FF] to-white border-b border-[#EDE9FE]',
-    circle: 'bg-[#6D28D9] text-white',
-    softIcon: 'bg-[#EDE9FE] text-[#6D28D9]',
-    pill: 'bg-[#F5F3FF] text-[#6D28D9] hover:bg-[#EDE9FE]',
-    band: 'bg-[#F7F5FF] text-[#6D28D9]',
-    iconText: 'text-[#6D28D9]',
-    groupIcon: 'bars',
-    subtitle: 'โครงการและการพัฒนาระบบจัดการมูลฝอย',
-  },
+  cleaning: { ...corridorBase, groupIcon: 'truck', subtitle: 'ดูแลความสะอาดถนน คลองสาธารณะ และพื้นที่สาธารณะ' },
+  waste: { ...corridorBase, groupIcon: 'recycle', subtitle: 'จัดเก็บ ขนส่ง และกำจัดขยะมูลฝอยอย่างถูกต้อง' },
+  sanitation: { ...corridorBase, groupIcon: 'truck', subtitle: 'สูบ ขนส่ง และบำบัดสิ่งปฏิกูลตามมาตรฐาน' },
+  projects: { ...corridorBase, groupIcon: 'bars', subtitle: 'โครงการและการพัฒนาระบบจัดการมูลฝอย' },
 };
 
-
-const miniBarsSvg = color => `<svg class="h-10 w-12 shrink-0 self-end opacity-85" viewBox="0 0 48 40" fill="none" aria-hidden="true"><rect x="4" y="26" width="7" height="12" rx="2" fill="${color}" fill-opacity="0.25"/><rect x="15" y="18" width="7" height="20" rx="2" fill="${color}" fill-opacity="0.4"/><rect x="26" y="11" width="7" height="27" rx="2" fill="${color}" fill-opacity="0.6"/><rect x="37" y="4" width="7" height="34" rx="2" fill="${color}" fill-opacity="0.85"/></svg>`;
-
-const emptyIllustrationSvg = `<div class="flex items-center gap-3 rounded-md bg-[#F8FAF9] px-3.5 py-2.5 text-xs text-muted"><svg class="h-9 w-9 shrink-0 text-[#94A3B8]" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="10" y="6" width="28" height="36" rx="4" fill="#E2E8F0"/><path d="M16 16h16M16 24h16M16 32h10" stroke="#64748B" stroke-width="2.5" stroke-linecap="round"/></svg><span>ยังไม่มีข้อมูลในช่วงเวลาที่เลือก</span></div>`;
+const emptyIllustrationSvg = '<p class="text-xs text-muted">ยังไม่มีข้อมูลในช่วงเวลาที่เลือก</p>';
 
 const dashboardDate = value => new Intl.DateTimeFormat('th-TH', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Bangkok',
@@ -79,14 +44,14 @@ export function dashboardContent({ data, loading, error, params, groups, modules
   const isFiltered = Boolean(from || to);
   const topControlBand = `
     ${pageHeading('', 'แดชบอร์ดฝ่ายบริการ', 'ภาพรวมงานบริการทุกหมวดจากฐานข้อมูลจริง ตามสิทธิ์การเข้าถึงของคุณ')}
-    <div class="mb-5 rounded-xl border border-line bg-white">
+    <div class="mb-5 rounded-md border border-line bg-white">
       <section aria-labelledby="dashboard-filter-title" class="p-4 sm:px-5 sm:py-3.5">
         <h2 id="dashboard-filter-title" class="sr-only">${isFiltered ? 'ช่วงวันที่ดำเนินงาน' : 'ข้อมูลสะสมทั้งหมดตั้งแต่เริ่มระบบ'}</h2>
         <div class="flex flex-wrap items-end justify-between gap-3">
           <form id="dashboard-filter" class="grid min-w-0 flex-1 basis-[440px] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] sm:items-end">
             <label class="min-w-0 text-xs font-bold text-ink">ตั้งแต่วันที่<input class="field mt-1" type="date" name="from" value="${esc(from)}" placeholder="ทั้งหมด"></label>
             <label class="min-w-0 text-xs font-bold text-ink">ถึงวันที่<input class="field mt-1" type="date" name="to" value="${esc(to)}" placeholder="ทั้งหมด"></label>
-            <button type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#0D4A44] px-4 text-sm font-bold text-white hover:bg-[#0F766E]">${icon('filter', 16)}<span>กรองข้อมูล</span></button>
+            <button type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#0D4A44] px-4 text-sm font-bold text-white hover:bg-[#0B4D45]">${icon('filter', 16)}<span>กรองข้อมูล</span></button>
             ${isFiltered ? '<a href="#/dashboard" class="flex min-h-11 items-center justify-center rounded-md border border-line bg-white px-3 text-sm text-muted hover:bg-canvas" title="คืนค่าเป็นทั้งหมดทุกช่วงเวลา">ดูทั้งหมด</a>' : ''}
           </form>
           ${renderDatePresets({ from, to, formId: 'dashboard-filter' })}
@@ -106,17 +71,11 @@ export function dashboardContent({ data, loading, error, params, groups, modules
     : moduleHref(id);
   const periodTotal = data.period.total;
   const activeModuleCount = visibleModules.filter(module => data.module_summary[module.id].count > 0).length;
-  const summaryCard = (label, value, suffix, description, iconName, iconBg, barColor) => `
-    <div class="dashboard-card dashboard-kpi flex items-center justify-between gap-3 rounded-xl border border-line bg-white p-4 sm:p-5">
-      <div class="flex min-w-0 flex-1 items-start gap-3.5">
-        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${iconBg}">${icon(iconName, 22)}</span>
-        <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-ink">${label}</p>
-          <p class="dashboard-kpi-number type-kpi mt-1 text-ink">${number(value)} <span class="text-sm font-bold text-ink">${suffix}</span></p>
-          <p class="mt-1 text-xs text-muted">${description}</p>
-        </div>
-      </div>
-      ${miniBarsSvg(barColor)}
+  const summaryCard = (label, value, suffix, description) => `
+    <div class="dashboard-card bg-white px-5 py-4">
+      <p class="text-sm text-muted">${label}</p>
+      <p class="dashboard-kpi-number type-kpi mt-1 text-ink">${number(value)} <span class="text-sm font-normal text-muted">${suffix}</span></p>
+      <p class="mt-1 text-xs text-muted">${description}</p>
     </div>
   `;
 
@@ -152,7 +111,6 @@ export function dashboardContent({ data, loading, error, params, groups, modules
     const cols = group.id === 'waste' ? 'sm:grid-cols-2 lg:grid-cols-3' : group.id === 'cleaning' ? 'sm:grid-cols-3' : group.id === 'sanitation' ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2';
     const metricBoxes = groupMetrics[group.id].map(([label, value, unit, note, ic]) => `
       <div class="flex min-w-0 items-start gap-2 text-left">
-        <span class="mt-0.5 shrink-0 ${corridor.iconText}">${icon(ic || 'grid', 16)}</span>
         <div class="min-w-0 flex-1 text-left">
           <dt class="text-xs leading-snug text-muted">${label}</dt><dd class="m-0 mt-0.5 text-left text-sm font-bold tabular-nums text-ink">${value === null ? 'ยังไม่มีข้อมูลจำนวนผู้ใช้บริการ' : `${number(value)} ${unit}`}${note ? `<span class="block text-xs font-normal text-muted">${note}</span>` : ''}</dd>
         </div>
@@ -161,20 +119,19 @@ export function dashboardContent({ data, loading, error, params, groups, modules
     const extraWaste = group.id === 'waste' ? wastePieChart({ breakdown: wasteOverview?.breakdown, esc, number, icon }) : '';
     const emptyProject = group.id === 'projects' && groupCount === 0 ? emptyIllustrationSvg : '';
     return `
-      <section class="dashboard-card department-card flex min-w-0 flex-col justify-between rounded-xl border border-line bg-white p-5 ${corridor.top}">
+      <section class="dashboard-card department-card flex min-w-0 flex-col justify-between rounded-md border border-line bg-white p-5 ${corridor.top}">
         <div>
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${corridor.circle}">${icon(corridor.groupIcon, 20)}</span>
               <div class="min-w-0">
                 <h3 class="break-words text-base font-bold text-ink">${esc(group.label)}</h3>
                 <p class="mt-0.5 text-xs text-muted">${corridor.subtitle}</p>
               </div>
             </div>
-            ${firstMod ? `<a href="${periodLink(firstMod.id)}" class="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition ${corridor.pill}"><span>ดูรายละเอียด</span>${icon('arrow', 14)}</a>` : ''}
+            ${firstMod ? `<a href="${periodLink(firstMod.id)}" class="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"><span>ดูรายละเอียด</span>${icon('chevron', 14)}</a>` : ''}
           </div>
           <div class="mt-3.5 rounded-md px-3.5 py-2 ${corridor.band}">
-            <p class="text-xl font-bold tabular-nums">${number(groupCount)} <span class="text-xs font-bold">${isFiltered ? 'รายการในช่วงที่เลือก' : 'รายการสะสม'}</span></p>
+            <p class="text-xl font-bold tabular-nums">${number(groupCount)} <span class="text-xs font-normal text-muted">${isFiltered ? 'รายการในช่วงที่เลือก' : 'รายการสะสม'}</span></p>
           </div>
           <dl class="mt-4 grid grid-cols-1 gap-x-4 gap-y-3 border-t border-[#EAEEEC] pt-3.5 ${cols}">${metricBoxes}${extraWaste}${emptyProject ? `<div class="flex items-center justify-end">${emptyProject}</div>` : ''}</dl>
         </div>
@@ -193,27 +150,25 @@ export function dashboardContent({ data, loading, error, params, groups, modules
         <a href="${periodLink(module.id)}" class="grid min-w-0 grid-cols-1 items-center gap-3 border-t border-[#EAEEEC] bg-white px-4 py-3.5 transition hover:bg-[#F9FAF7] focus-visible:outline sm:px-5 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)_auto]">
           <div class="flex min-w-0 items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${corridor.softIcon}">${icon(module.icon || corridor.groupIcon, 18)}</span>
               <span class="min-w-0 break-words text-sm font-bold leading-snug text-ink">${esc(module.short)}</span>
             </div>
-            <strong class="shrink-0 rounded-full px-3 py-1 text-xs font-bold tabular-nums ${corridor.softIcon}">${number(item.count)} รายการ</strong>
+            <strong class="shrink-0 text-sm font-bold tabular-nums text-ink">${number(item.count)} <span class="text-xs font-normal text-muted">รายการ</span></strong>
           </div>
           <div class="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">${metricsHtml || '<span class="text-xs text-muted">ไม่มีค่าปริมาณ</span>'}</div>
-          <span class="hidden h-8 w-8 items-center justify-center rounded-full bg-[#FAFBF9] text-muted lg:inline-flex">${icon('chevron', 16)}</span>
+          <span class="hidden text-muted lg:inline-flex">${icon('chevron', 16)}</span>
         </a>
       `;
     }).join('');
     return `
-      <div class="overflow-hidden rounded-xl border border-line bg-white ${corridor.top}">
+      <div class="overflow-hidden rounded-md border border-line bg-white">
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 ${corridor.headerBg}">
           <div class="flex min-w-0 items-center gap-3">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${corridor.circle}">${icon(corridor.groupIcon, 20)}</span>
             <div class="min-w-0">
               <h3 class="text-sm font-bold text-ink">${esc(group.label)}</h3>
               <p class="mt-0.5 text-xs text-muted">${corridor.subtitle}</p>
             </div>
           </div>
-          <span class="inline-flex items-baseline gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-muted border border-line"><strong class="text-base font-bold tabular-nums ${corridor.iconText}">${number(groupCount)}</strong> รายการรวม</span>
+          <span class="inline-flex items-baseline gap-1.5 text-xs text-muted"><strong class="text-base font-bold tabular-nums text-ink">${number(groupCount)}</strong> รายการรวม</span>
         </div>
         ${rows}
       </div>
@@ -227,7 +182,6 @@ export function dashboardContent({ data, loading, error, params, groups, modules
     return `
       <a href="${moduleHref(module.id)}/${encodeURIComponent(item.id)}" class="flex min-w-0 flex-col gap-2 border-t border-[#EAEEEC] px-4 py-3 transition hover:bg-[#F9FAF7] first:border-t-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5">
         <div class="flex min-w-0 flex-1 items-center gap-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${corridor.softIcon}">${icon(module.icon || corridor.groupIcon, 18)}</span>
           <div class="min-w-0 flex-1">
             <strong class="block break-words text-sm font-bold text-ink">${esc(item.title || module.short)}</strong>
             <span class="block break-words text-xs text-muted">${esc(module.short)}</span>
@@ -248,9 +202,8 @@ export function dashboardContent({ data, loading, error, params, groups, modules
 
   const operationalSplit = `
     <div class="dashboard-panels mb-6 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-      <section class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white" aria-labelledby="distribution-heading">
-        <div class="flex items-start gap-3 border-b border-[#EAEEEC] bg-[#FAFBF9] px-4 py-3.5 sm:px-5">
-          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F0] text-[#0F766E]">${icon('bars', 18)}</span>
+      <section class="flex min-w-0 flex-col overflow-hidden rounded-md border border-line bg-white" aria-labelledby="distribution-heading">
+        <div class="flex items-start gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3.5 sm:px-5">
           <div class="min-w-0">
             <h2 id="distribution-heading" class="text-base font-bold text-ink">สัดส่วนจำนวนรายการตามกลุ่มงาน</h2>
             <p class="mt-0.5 text-xs text-muted">${isFiltered ? 'ใช้ช่วงวันที่ที่เลือก' : 'ข้อมูลสะสมทั้งหมด'} · เฉพาะกลุ่มที่คุณมีสิทธิ์ดู</p>
@@ -260,16 +213,15 @@ export function dashboardContent({ data, loading, error, params, groups, modules
           ${distributionChart({ groups: visibleGroups, summary: data.group_summary, esc, number, icon })}
         </div>
       </section>
-      <section class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white" aria-labelledby="recent-heading">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAEEEC] bg-[#FAFBF9] px-4 py-3.5 sm:px-5">
+      <section class="flex min-w-0 flex-col overflow-hidden rounded-md border border-line bg-white" aria-labelledby="recent-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3.5 sm:px-5">
           <div class="flex min-w-0 items-start gap-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F0] text-[#0F766E]">${icon('fileText', 18)}</span>
             <div class="min-w-0">
               <h2 id="recent-heading" class="text-base font-bold text-ink">สมุดบันทึกกิจกรรมล่าสุด</h2>
               <p class="mt-0.5 text-xs text-muted">เรียงตามเวลาบันทึก ครอบคลุมข้อมูลทุกช่วงเวลา</p>
             </div>
           </div>
-          <a href="#/reports" class="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white px-3 py-1 text-xs font-bold text-ink transition hover:bg-canvas"><span>ดูรายงานสรุป</span>${icon('chevron', 14)}</a>
+          <a href="#/reports" class="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"><span>ดูรายงานสรุป</span>${icon('chevron', 14)}</a>
         </div>
         <div class="flex-1">${recentRows || '<p class="p-4 text-sm text-muted">ยังไม่มีรายการบันทึก</p>'}</div>
       </section>
@@ -278,9 +230,9 @@ export function dashboardContent({ data, loading, error, params, groups, modules
 
   return `
     ${topControlBand}
-    <section aria-label="ยอดรวม" class="dashboard-summary mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">${summaryCard(periodTotalLabel, periodTotal, 'รายการ', periodDescription + (isFiltered ? ` · จากยอดสะสมทั้งหมด ${number(data.total)} รายการ` : ''), 'fileText', 'bg-[#E6F4F0] text-[#0F766E]', '#0F766E')}${summaryCard('หมวดงานที่มีข้อมูล', activeModuleCount, 'หมวด', isFiltered ? 'มีรายการในช่วงวันที่ที่เลือก' : 'มีรายการสะสม เฉพาะหมวดที่คุณมีสิทธิ์ดู', 'layers', 'bg-[#DBEAFE] text-[#1D4ED8]', '#1D4ED8')}${summaryCard('ดำเนินงานวันนี้', data.today, 'รายการ', 'วันนี้ตามเวลาไทย ไม่ขึ้นกับช่วงที่เลือก', 'calendar', 'bg-[#FEF3C7] text-[#D97706]', '#D97706')}</section>
-    <section aria-labelledby="group-heading" class="mb-6"><div class="mb-3.5 flex flex-wrap items-center gap-2.5"><span class="text-[#0F766E]">${icon('bars', 20)}</span><h2 id="group-heading" class="text-lg font-bold text-ink">ดัชนีภาพรวม 4 กลุ่มงาน</h2><span class="text-xs text-muted">สรุปจำนวนรายการและปริมาณงานหลักตามสายงาน</span></div>${visibleModules.length ? `<div class="dashboard-summary grid grid-cols-1 gap-4 lg:grid-cols-2">${groupCards}</div>` : '<p class="rounded-md border border-line bg-white p-4 text-sm text-muted">ไม่มีหมวดงานที่คุณมีสิทธิ์ดู</p>'}</section>
+    <section aria-label="ยอดรวม" class="dashboard-summary mb-6 grid grid-cols-1 gap-px overflow-hidden rounded-md border border-line bg-[#D8DDD8] sm:grid-cols-3">${summaryCard(periodTotalLabel, periodTotal, 'รายการ', periodDescription + (isFiltered ? ` · จากยอดสะสมทั้งหมด ${number(data.total)} รายการ` : ''))}${summaryCard('หมวดงานที่มีข้อมูล', activeModuleCount, 'หมวด', isFiltered ? 'มีรายการในช่วงวันที่ที่เลือก' : 'มีรายการสะสม เฉพาะหมวดที่คุณมีสิทธิ์ดู')}${summaryCard('ดำเนินงานวันนี้', data.today, 'รายการ', 'วันนี้ตามเวลาไทย ไม่ขึ้นกับช่วงที่เลือก')}</section>
+    <section aria-labelledby="group-heading" class="mb-6"><div class="mb-3.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-2"><h2 id="group-heading" class="text-lg font-bold text-ink">ดัชนีภาพรวม 4 กลุ่มงาน</h2><span class="text-xs text-muted">สรุปจำนวนรายการและปริมาณงานหลักตามสายงาน</span></div>${visibleModules.length ? `<div class="dashboard-summary grid grid-cols-1 gap-4 lg:grid-cols-2">${groupCards}</div>` : '<p class="rounded-md border border-line bg-white p-4 text-sm text-muted">ไม่มีหมวดงานที่คุณมีสิทธิ์ดู</p>'}</section>
     ${operationalSplit}
-    <section aria-labelledby="module-heading" class="mb-6"><div class="mb-3.5 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2.5"><span class="text-[#0F766E]">${icon('layers', 20)}</span><h2 id="module-heading" class="text-lg font-bold text-ink">ทะเบียนงานบริการรายหมวด (9 หมวดงาน)</h2></div><p class="text-xs text-muted">${isFiltered ? 'จำนวนและปริมาณในช่วงวันที่ที่เลือก' : 'จำนวนและปริมาณสะสมทั้งหมด'}; คลิกที่หมวดงานเพื่อดูรายละเอียดหรือบันทึกข้อมูล</p></div>${isFiltered && periodTotal === 0 ? '<p class="mb-4 rounded-md border border-line bg-white p-4 text-sm text-muted">ยังไม่มีรายการดำเนินงานในช่วงวันที่นี้ ลองเลือกช่วงอื่นเพื่อดูข้อมูล</p>' : ''}<div class="space-y-4">${groupedModuleLedger}</div></section>
+    <section aria-labelledby="module-heading" class="mb-6"><div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2"><div class="flex items-center gap-2.5"><h2 id="module-heading" class="text-lg font-bold text-ink">ทะเบียนงานบริการรายหมวด (9 หมวดงาน)</h2></div><p class="text-xs text-muted">${isFiltered ? 'จำนวนและปริมาณในช่วงวันที่ที่เลือก' : 'จำนวนและปริมาณสะสมทั้งหมด'}; คลิกที่หมวดงานเพื่อดูรายละเอียดหรือบันทึกข้อมูล</p></div>${isFiltered && periodTotal === 0 ? '<p class="mb-4 rounded-md border border-line bg-white p-4 text-sm text-muted">ยังไม่มีรายการดำเนินงานในช่วงวันที่นี้ ลองเลือกช่วงอื่นเพื่อดูข้อมูล</p>' : ''}<div class="space-y-4">${groupedModuleLedger}</div></section>
 `;
 }

@@ -26,7 +26,7 @@ export function initCustomSelects() {
 
     validOptions.forEach((opt) => {
       const div = document.createElement('div');
-      div.className = `cursor-pointer px-4 py-2.5 text-sm transition hover:bg-[#e9f5ee] ${opt.selected ? 'bg-[#f0f8f2] font-bold text-primary' : ''}`;
+      div.className = `cursor-pointer px-4 py-2.5 text-sm transition hover:bg-[#e9f5ee] ${opt.selected ? 'bg-[#EEF2EF] font-bold text-primary' : ''}`;
       div.textContent = opt.text;
       div.onclick = () => {
         select.value = opt.value;
@@ -35,7 +35,7 @@ export function initCustomSelects() {
         menu.classList.add('hidden');
         update();
         Array.from(menu.children).forEach((c, j) => {
-          c.className = `cursor-pointer px-4 py-2.5 text-sm transition hover:bg-[#e9f5ee] ${validOptions[j].selected ? 'bg-[#f0f8f2] font-bold text-primary' : ''}`;
+          c.className = `cursor-pointer px-4 py-2.5 text-sm transition hover:bg-[#e9f5ee] ${validOptions[j].selected ? 'bg-[#EEF2EF] font-bold text-primary' : ''}`;
         });
       };
       menu.appendChild(div);

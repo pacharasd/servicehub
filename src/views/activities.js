@@ -198,7 +198,7 @@ export function listPage({ module, group, params, records = activityRecords, ref
     const fValue = params.get(f.name) || '';
     return `
       <div class="w-full min-w-0 sm:w-[170px]">
-        <label for="${f.name}-filter" class="mb-1.5 block text-xs font-bold text-[#52665d]">${f.label}</label>
+        <label for="${f.name}-filter" class="mb-1.5 block text-xs font-bold text-[#55645F]">${f.label}</label>
         <select id="${f.name}-filter" name="${f.name}" class="field">
           <option value="">ทั้งหมด</option>
           ${(references[f.reference] || []).map((opt) => `<option value="${esc(opt.id)}" ${fValue === String(opt.id) ? 'selected' : ''}>${esc(opt.name)}</option>`).join('')}
@@ -250,7 +250,7 @@ export function listPage({ module, group, params, records = activityRecords, ref
       </div>
       <form id="filter-form" data-module="${module.id}" class="flex flex-wrap items-end gap-3">
         <div class="w-full min-w-0 sm:min-w-[180px] sm:flex-1">
-          <label for="search" class="mb-1.5 block text-xs font-bold text-[#52665d]">ค้นหา</label>
+          <label for="search" class="mb-1.5 block text-xs font-bold text-[#55645F]">ค้นหา</label>
           <div class="relative">
             ${icon('search', 18, 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9daf9f]')}
             <input id="search" name="q" class="field pl-10" type="search" placeholder="พิมพ์คำค้นหาแล้วกด Enter..." value="${esc(query)}" autocomplete="off">
@@ -261,16 +261,16 @@ export function listPage({ module, group, params, records = activityRecords, ref
         </button>
         <div id="advanced-filters-${module.id}" class="${filtersOpen ? 'flex' : 'hidden'} w-full flex-wrap items-end gap-3 md:contents">
           <div class="w-full min-w-0 sm:w-[150px]">
-            <label for="date-from" class="mb-1.5 block text-xs font-bold text-[#52665d]">ตั้งแต่วันที่</label>
+            <label for="date-from" class="mb-1.5 block text-xs font-bold text-[#55645F]">ตั้งแต่วันที่</label>
             <input id="date-from" class="field" type="date" name="from" value="${esc(from)}">
           </div>
           <div class="w-full min-w-0 sm:w-[150px]">
-            <label for="date-to" class="mb-1.5 block text-xs font-bold text-[#52665d]">ถึงวันที่</label>
+            <label for="date-to" class="mb-1.5 block text-xs font-bold text-[#55645F]">ถึงวันที่</label>
             <input id="date-to" class="field" type="date" name="to" value="${esc(to)}">
           </div>
           ${selectFilters}
           <div class="w-full min-w-0 sm:w-[150px]">
-            <label for="sort" class="mb-1.5 block text-xs font-bold text-[#52665d]">เรียงตาม</label>
+            <label for="sort" class="mb-1.5 block text-xs font-bold text-[#55645F]">เรียงตาม</label>
             <select id="sort" name="sort" class="field">
               <option value="newest" ${sort === 'newest' ? 'selected' : ''}>วันที่ล่าสุด</option>
               <option value="oldest" ${sort === 'oldest' ? 'selected' : ''}>วันที่เก่าสุด</option>

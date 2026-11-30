@@ -6,26 +6,24 @@ import { pageHeading, primaryButton, outlinedButton } from '../../src/utils/layo
 import { formPage, listPage } from '../../src/views/activities.js';
 import { modules, groups } from '../../src/data.js';
 
-test('LINE Seed uses original weights, OFL license, measured fallback metrics and only Regular preloads', async()=>{
+test('IBM Plex Sans Thai is the primary family, preloaded once at Regular, with measured fallback metrics', async()=>{
  const css=await readFile(new URL('../../src/typography.css',import.meta.url),'utf8');
  const base=await readFile(new URL('../../src/style.css',import.meta.url),'utf8');
- const metadata=JSON.parse(await readFile(new URL('../../src/assets/fonts/line-seed/metadata.json',import.meta.url),'utf8'));
- assert.deepEqual(metadata.map(font=>font.weight).sort(),[400,700]);
- assert.ok(metadata.every(font=>font.unitsPerEm===1000&&font.ascent===1144&&font.descent===-440));
- assert.match(css,/font-synthesis: none/);assert.match(css,/font-display: swap/);
+ assert.match(base,/--font-sans: "IBM Plex Sans Thai"/);
+ assert.match(css,/font-synthesis: none/);assert.match(base,/font-display: swap/);
  assert.doesNotMatch(base,/font-weight: (500|600)/);
  assert.match(base,/ascent-override: 114\.4%/);
- for(const filename of ['LINESeedSansTH_W_Rg.woff2','LINESeedSansTH_W_Bd.woff2']) {
-   const data=await readFile(new URL('../../src/assets/fonts/line-seed/'+filename,import.meta.url));
+ for(const filename of ['ibm-plex-sans-thai-thai-400-normal.woff2','ibm-plex-sans-thai-thai-700-normal.woff2']) {
+   const data=await readFile(new URL('../../src/assets/fonts/'+filename,import.meta.url));
    assert.equal(data.toString('ascii',0,4),'wOF2');
  }
- const license=await readFile(new URL('../../src/assets/fonts/line-seed/OFL.txt',import.meta.url),'utf8');
- assert.match(license,/SIL OPEN FONT LICENSE/);assert.match(license,/LY Corporation/);
+ const license=await readFile(new URL('../../src/assets/fonts/OFL.txt',import.meta.url),'utf8');
+ assert.match(license,/SIL OPEN FONT LICENSE/i);
  for(const page of ['app.blade.php','auth/layout.blade.php']) {
    const view=await readFile(new URL('../../resources/views/'+page,import.meta.url),'utf8');
    assert.equal((view.match(/as="font"/g)||[]).length,1);
-   assert.match(view,/LINESeedSansTH_W_Rg\.woff2/);
-   assert.doesNotMatch(view,/fonts\.google|preload[^\n]*_Bd\.woff2/);
+   assert.match(view,/ibm-plex-sans-thai-thai-400-normal\.woff2/);
+   assert.doesNotMatch(view,/fonts\.google|preload[^\n]*700-normal\.woff2/);
  }
 });
 

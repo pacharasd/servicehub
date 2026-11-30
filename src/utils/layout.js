@@ -18,8 +18,8 @@ import { icon } from './icons.js';
 export function pageHeading(_eyebrow, title, description, action = '') {
   return `<div class="mb-5 flex min-w-0 max-w-full flex-col justify-between gap-3 border-b border-line pb-4 sm:mb-6 sm:flex-row sm:items-end">
     <div class="min-w-0 max-w-full flex-1">
-      <h1 class="type-page-title break-words text-ink">${esc(title)}</h1>
-      <p class="mt-1 break-words text-xs leading-relaxed text-muted sm:text-sm">${esc(description)}</p>
+      <h1 class="type-page-title break-words border-l-[3px] border-[#A8873A] pl-3 text-ink">${esc(title)}</h1>
+      <p class="mt-1 break-words pl-[15px] text-xs leading-relaxed text-muted sm:text-sm">${esc(description)}</p>
     </div>
     ${action ? `<div class="w-full shrink-0 sm:w-auto">${action}</div>` : ''}
   </div>`;

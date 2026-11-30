@@ -101,26 +101,26 @@ export function userFilterBar() {
     <section aria-label="ค้นหาและกรองผู้ใช้" class="mb-5 panel-shadow rounded-2xl border border-line bg-white p-4 sm:p-5">
       <div class="flex flex-wrap items-end gap-3">
         <div class="w-full min-w-0 sm:min-w-[200px] sm:flex-1">
-          <label for="um-search" class="mb-1.5 block text-xs font-bold text-[#52665d]">ค้นหา</label>
+          <label for="um-search" class="mb-1.5 block text-xs font-bold text-[#55645F]">ค้นหา</label>
           <div class="relative">
             ${icon('search', 18, 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9daf9f]')}
             <input id="um-search" type="search" placeholder="ชื่อหรือชื่อผู้ใช้..." class="field pl-10" value="${esc(q)}" data-action="um-search" autocomplete="off">
           </div>
         </div>
         <div class="w-full min-w-0 sm:w-[160px]">
-          <label for="um-role" class="mb-1.5 block text-xs font-bold text-[#52665d]">บทบาท</label>
+          <label for="um-role" class="mb-1.5 block text-xs font-bold text-[#55645F]">บทบาท</label>
           <select id="um-role" class="field master-native-select" data-action="um-filter-role">
             ${roles.map((r) => `<option value="${r.value}"${role === r.value ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}
           </select>
         </div>
         <div class="w-full min-w-0 sm:w-[160px]">
-          <label for="um-status" class="mb-1.5 block text-xs font-bold text-[#52665d]">สถานะ</label>
+          <label for="um-status" class="mb-1.5 block text-xs font-bold text-[#55645F]">สถานะ</label>
           <select id="um-status" class="field master-native-select" data-action="um-filter-status">
             ${statuses.map((s) => `<option value="${s.value}"${status === s.value ? ' selected' : ''}>${esc(s.label)}</option>`).join('')}
           </select>
         </div>
         <div class="w-full min-w-0 sm:w-[180px]">
-          <label for="um-sort" class="mb-1.5 block text-xs font-bold text-[#52665d]">เรียงตาม</label>
+          <label for="um-sort" class="mb-1.5 block text-xs font-bold text-[#55645F]">เรียงตาม</label>
           <select id="um-sort" class="field master-native-select" data-action="um-filter-sort">
             <option value="created_at:desc"${sort === 'created_at' && direction === 'desc' ? ' selected' : ''}>วันที่สร้าง (ใหม่สุด)</option>
             <option value="created_at:asc"${sort === 'created_at' && direction === 'asc' ? ' selected' : ''}>วันที่สร้าง (เก่าสุด)</option>

@@ -28,7 +28,7 @@
     "src": "src/assets/nonthaburi-logo.png"
   },
   "src/auth.css": {
-    "file": "assets/auth-DU2FXlKc.css",
+    "file": "assets/auth-CCJVU6EJ.css",
     "src": "src/auth.css",
     "isEntry": true,
     "name": "auth",
@@ -38,12 +38,12 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-1qNd-U78.js",
+    "file": "assets/main-2pa79kmu.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
     "css": [
-      "assets/auth-DU2FXlKc.css"
+      "assets/auth-CCJVU6EJ.css"
     ],
     "assets": [
       "assets/nonthaburi-logo-BUg5neRh.png",

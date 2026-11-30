@@ -1,4 +1,5 @@
-const piePalette = ['#B45309', '#0F766E', '#1D4ED8', '#4338CA', '#166534', '#92400E', '#075985'];
+// Muted, print-safe categorical set (formal civic tones, distinguishable in greyscale by lightness).
+const piePalette = ['#0B4D45', '#A8873A', '#3F5F8A', '#8C4A3A', '#6B7A3A', '#5B6670', '#2F7A6E'];
 
 const polar = (cx, cy, r, deg) => {
   const rad = ((deg - 90) * Math.PI) / 180;
@@ -55,7 +56,7 @@ export function wastePieChart({ breakdown, esc, number, icon }) {
     const weight = Number(row.weight) || 0;
     const pctText = formatPercent(weight, total, number);
     const ic = icon ? icon(icons[idx % icons.length], 16) : '';
-    return `<div class="flex min-w-0 items-start gap-2 text-left"><span class="mt-0.5 shrink-0 text-[#0F766E]">${ic}</span><div class="min-w-0 flex-1 text-left"><dt class="text-xs leading-snug text-muted">${esc(row.name || 'ไม่ระบุประเภท')}</dt><dd class="m-0 mt-0.5 text-left text-sm font-bold tabular-nums text-ink"><strong>${number(weight)}</strong> <span class="block text-xs font-normal text-muted">กิโลกรัม (${pctText})</span></dd></div></div>`;
+    return `<div class="flex min-w-0 items-start gap-2 text-left"><span class="mt-0.5 shrink-0 text-[#0B4D45]">${ic}</span><div class="min-w-0 flex-1 text-left"><dt class="text-xs leading-snug text-muted">${esc(row.name || 'ไม่ระบุประเภท')}</dt><dd class="m-0 mt-0.5 text-left text-sm font-bold tabular-nums text-ink"><strong>${number(weight)}</strong> <span class="block text-xs font-normal text-muted">กิโลกรัม (${pctText})</span></dd></div></div>`;
   }).join('');
 }
 
@@ -80,18 +81,11 @@ export function wasteWeightChart({ breakdown, esc, number }) {
 export function distributionChart({ groups, summary, esc, number, icon }) {
   const total = groups.reduce((sum, group) => sum + (summary[group.id] || 0), 0);
   if (!total) return '<p class="mt-4 text-sm text-muted">ไม่มีรายการสำหรับแสดงสัดส่วนในช่วงนี้</p>';
-  const groupStyles = {
-    cleaning: { bg: 'bg-[#E6F4F0] text-[#0F766E]', bar: '#0F766E', icon: 'sparkles' },
-    waste: { bg: 'bg-[#DBEAFE] text-[#1D4ED8]', bar: '#2563EB', icon: 'recycle' },
-    sanitation: { bg: 'bg-[#FEF3C7] text-[#D97706]', bar: '#D97706', icon: 'droplet' },
-    projects: { bg: 'bg-[#EDE9FE] text-[#6D28D9]', bar: '#7C3AED', icon: 'chart' },
-  };
+  const barColor = '#0B4D45';
   return `<dl class="m-0 flex flex-col gap-3">${groups.map(group => {
     const count = summary[group.id] || 0;
     const percent = (count / total) * 100;
     const pctRounded = Math.round(percent * 10) / 10;
-    const st = groupStyles[group.id] || groupStyles.cleaning;
-    const ic = icon ? icon(group.icon || st.icon, 20) : '';
-    return `<div class="distribution-row flex items-center gap-3.5 rounded-xl border border-[#EAEEEC] bg-[#FAFBF9] px-3.5 py-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${st.bg}">${ic}</span><div class="min-w-0 flex-1"><dt class="truncate text-xs font-bold text-ink">${esc(group.label)}</dt><dd class="m-0 mt-1 flex items-center gap-3"><span class="w-24 shrink-0 text-xs tabular-nums text-muted"><strong class="text-sm font-bold text-ink">${number(count)}</strong> รายการ</span><div class="distribution-track h-2 flex-1 overflow-hidden rounded-full bg-[#E5EAE7]" aria-hidden="true"><div class="distribution-fill h-full rounded-full" style="width:${percent}%;background-color:${st.bar}"></div></div><strong class="w-12 shrink-0 text-right text-xs font-bold tabular-nums text-ink">${number(pctRounded)}%</strong></dd></div></div>`;
+    return `<div class="distribution-row border-b border-line pb-3 last:border-b-0 last:pb-0"><div class="min-w-0"><dt class="truncate text-sm text-ink">${esc(group.label)}</dt><dd class="m-0 mt-1 flex items-center gap-3"><span class="w-24 shrink-0 text-xs tabular-nums text-muted"><strong class="text-sm font-bold text-ink">${number(count)}</strong> รายการ</span><div class="distribution-track h-2 flex-1 overflow-hidden rounded-sm bg-[#E5EAE7]" aria-hidden="true"><div class="distribution-fill h-full rounded-sm" style="width:${percent}%;background-color:${barColor}"></div></div><strong class="w-12 shrink-0 text-right text-xs font-bold tabular-nums text-ink">${number(pctRounded)}%</strong></dd></div></div>`;
   }).join('')}</dl>`;
 }
