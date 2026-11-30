@@ -43,7 +43,7 @@ class ServiceRecordController extends Controller
             if ($term !== '') {
                 $columns = array_keys(array_filter($definition['fields'], fn ($type) => is_int($type) || $type === 'text'));
                 if ($module === 'septic-pumpings') {
-                    $columns = ['service_date', 'end_date'];
+                    $columns = ['service_date', 'remark'];
                 }
                 $referenceMatches = [];
                 foreach ($definition['fields'] as $column => $type) {
@@ -115,6 +115,12 @@ class ServiceRecordController extends Controller
 
     private function payload(array $validated, string $module): array
     {
+        if ($module === 'septic-pumpings') {
+            // One row per day (matches the Excel sheet); end_date mirrors service_date for date-range reports.
+            $validated['end_date'] = $validated['service_date'];
+            $validated['remark'] = ($validated['remark'] ?? null) ?: null;
+        }
+
         return $validated;
     }
 

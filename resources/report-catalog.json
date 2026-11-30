@@ -266,13 +266,7 @@
       "fields": [
         {
           "name": "service_date",
-          "label": "วันเริ่ม",
-          "type": "date",
-          "required": true
-        },
-        {
-          "name": "end_date",
-          "label": "วันที่สิ้นสุด",
+          "label": "วันที่",
           "type": "date",
           "required": true
         },
@@ -286,17 +280,23 @@
         },
         {
           "name": "volume",
-          "label": "ปริมาตรสิ่งปฏิกูลรวม",
+          "label": "ปริมาณสิ่งปฏิกูล (ลบ.ม.)",
           "type": "number",
           "unit": "ลูกบาศก์เมตร",
           "required": true
         },
         {
           "name": "fee_amount",
-          "label": "ค่าธรรมเนียม",
+          "label": "จำนวนเงิน (บาท)",
           "type": "number",
           "unit": "บาท",
           "required": true
+        },
+        {
+          "name": "remark",
+          "label": "หมายเหตุ",
+          "type": "text",
+          "required": false
         }
       ]
     },

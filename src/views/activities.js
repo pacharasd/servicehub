@@ -127,7 +127,7 @@ export function fieldInput(field, value = '', error = '', references = activityR
   } else {
     const isNum = field.type === 'number' || field.type === 'integer';
     const step = field.type === 'number' ? (['distance_km', 'fee_amount'].includes(field.name) ? '0.01' : '0.001') : '1';
-    input = `<input ${common} type="${isNum ? 'number' : field.type}" ${isNum ? `step="${step}" min="${field.min ?? 0}"` : ''} ${field.type === 'text' ? `maxlength="${field.name === 'project_name' ? 500 : 255}"` : ''} value="${esc(value)}" placeholder="${field.type === 'text' ? `ระบุ${esc(field.label)}` : ''}">`;
+    input = `<input ${common} type="${isNum ? 'number' : field.type}" ${isNum ? `step="${step}" min="${field.min ?? 0}"` : ''} ${field.type === 'text' ? `maxlength="${field.name === 'project_name' ? 500 : field.name === 'remark' ? 1000 : 255}"` : ''} value="${esc(value)}" placeholder="${field.type === 'text' ? `ระบุ${esc(field.label)}` : ''}">`;
   }
 
   return `

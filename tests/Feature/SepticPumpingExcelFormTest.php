@@ -1,0 +1,54 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SepticPumpingExcelFormTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(ReferenceDataSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('super-admin');
+        $this->withSession(['auth_version' => $user->auth_version ?? 0])->actingAs($user);
+    }
+
+    private function body(): array
+    {
+        return ['service_date' => '2026-10-02', 'service_users_count' => 9, 'volume' => 13.5, 'fee_amount' => 6750];
+    }
+
+    public function test_single_date_without_end_date_and_end_date_follows_service_date(): void
+    {
+        $id = $this->postJson('/api/activities/septic-pumpings', $this->body())->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('septic_pumpings', ['id' => $id, 'end_date' => '2026-10-02', 'remark' => null]);
+
+        $this->putJson('/api/activities/septic-pumpings/'.$id, [...$this->body(), 'service_date' => '2026-10-03'])->assertOk();
+        $this->assertDatabaseHas('septic_pumpings', ['id' => $id, 'service_date' => '2026-10-03', 'end_date' => '2026-10-03']);
+    }
+
+    public function test_remark_is_optional_saved_searchable_and_limited(): void
+    {
+        $id = $this->postJson('/api/activities/septic-pumpings', [...$this->body(), 'remark' => 'รถเสีย 1 คัน'])->assertCreated()->json('data.id');
+        $this->getJson('/api/activities/septic-pumpings/'.$id)->assertOk()->assertJsonPath('data.remark', 'รถเสีย 1 คัน');
+        $this->getJson('/api/activities/septic-pumpings?q=รถเสีย')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->postJson('/api/activities/septic-pumpings', [...$this->body(), 'remark' => ''])->assertCreated();
+        $this->postJson('/api/activities/septic-pumpings', [...$this->body(), 'remark' => str_repeat('ก', 1001)])
+            ->assertUnprocessable()->assertJsonValidationErrors('remark');
+    }
+
+    public function test_required_numbers_still_enforced(): void
+    {
+        foreach (['service_users_count', 'volume', 'fee_amount'] as $field) {
+            $this->postJson('/api/activities/septic-pumpings', array_diff_key($this->body(), [$field => true]))
+                ->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+    }
+}

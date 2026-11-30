@@ -50,20 +50,17 @@ class SepticPumpingPeriodTest extends TestCase
     {
         $this->signIn();
         $body = $this->body();
-        foreach ([null, '', '2026-02-30', '19/10/2569', '2026-09-30'] as $end) {
-            $this->postJson('/api/activities/septic-pumpings', [...$body, 'end_date' => $end])->assertUnprocessable()->assertJsonValidationErrors('end_date');
-        }
         foreach ([null, '', 0, -1, 1.5, 'ข้อความ', 4294967296] as $users) {
             $this->postJson('/api/activities/septic-pumpings', [...$body, 'service_users_count' => $users])->assertUnprocessable()->assertJsonValidationErrors('service_users_count');
         }
-        $this->postJson('/api/activities/septic-pumpings', array_diff_key($body, ['end_date' => true, 'service_users_count' => true]))->assertUnprocessable()->assertJsonValidationErrors(['end_date', 'service_users_count']);
+        $this->postJson('/api/activities/septic-pumpings', array_diff_key($body, ['service_users_count' => true]))->assertUnprocessable()->assertJsonValidationErrors(['service_users_count']);
         $id = $this->postJson('/api/activities/septic-pumpings', $body)->assertCreated()->json('data.id');
-        $this->getJson('/api/activities/septic-pumpings/'.$id)->assertOk()->assertJsonPath('data.end_date', '2026-11-02')->assertJsonPath('data.service_users_count', 5);
+        $this->getJson('/api/activities/septic-pumpings/'.$id)->assertOk()->assertJsonPath('data.end_date', '2026-10-01')->assertJsonPath('data.service_users_count', 5);
         $this->putJson('/api/activities/septic-pumpings/'.$id, [...$body, 'end_date' => '2026-10-01', 'service_users_count' => 1])->assertOk();
         $this->postJson('/api/activities/septic-pumpings', [...$body, 'service_date' => '2026-10-02'])->assertCreated();
         $this->getJson('/api/activities/septic-pumpings?q=2026-10&from=2026-10-01&to=2026-10-02&per_page=1&page=2')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.id', $id);
         $csv = $this->get('/api/activities/septic-pumpings/export?from=2026-10-01&to=2026-10-01')->assertOk()->streamedContent();
-        $this->assertStringContainsString('service_date,end_date,service_users_count,volume,fee_amount', $csv);
+        $this->assertStringContainsString('service_date,service_users_count,volume,fee_amount,remark', $csv);
         $this->assertStringNotContainsString('location', $csv);
         $this->assertDatabaseHas('septic_pumpings', ['id' => $id, 'volume' => 3.8, 'fee_amount' => 100]);
     }
@@ -82,7 +79,7 @@ class SepticPumpingPeriodTest extends TestCase
         try {
             $unknownBook = IOFactory::load($unknownPath);
             $this->assertSame('ยังไม่มีข้อมูลจำนวนผู้ใช้บริการ', $unknownBook->getSheet(0)->getCell('D6')->getValue());
-            $this->assertSame('ไม่ระบุ', $unknownBook->getSheet(1)->getCell('D5')->getValue());
+            $this->assertSame('ไม่ระบุ', $unknownBook->getSheet(1)->getCell('C5')->getValue());
             $unknownBook->disconnectWorksheets();
         } finally {
             unlink($unknownPath);
@@ -113,10 +110,9 @@ class SepticPumpingPeriodTest extends TestCase
             $this->assertSame('ยังไม่ระบุจำนวน 1 รายการ', $summary->getCell('H6')->getValue());
             $sheet = $book->getSheet(1);
             $this->assertSame(7, $sheet->getHighestRow());
-            $this->assertSame('02/11/2569', $sheet->getCell('C5')->getValue());
-            $this->assertEquals(5, $sheet->getCell('D5')->getValue());
-            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('D5')->getDataType());
-            $this->assertSame('ไม่ระบุ', $sheet->getCell('D7')->getValue());
+            $this->assertEquals(5, $sheet->getCell('C5')->getValue());
+            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C5')->getDataType());
+            $this->assertSame('ไม่ระบุ', $sheet->getCell('C7')->getValue());
             $book->disconnectWorksheets();
         } finally {
             unlink($path);

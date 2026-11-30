@@ -22,7 +22,7 @@ function mount(html='') {
 test('septic form dates and users validate and retain values with errors',()=>{
   mount();
   let doc=mount(formPage({module,group,record}));
-  assert.deepEqual([...doc.querySelectorAll('input[name]')].map(input=>input.name),['service_date','end_date','service_users_count','volume','fee_amount']);
+  assert.deepEqual([...doc.querySelectorAll('input[name]')].map(input=>input.name),['service_date','service_users_count','volume','fee_amount','remark']);
   assert.equal(doc.querySelector('[name="service_users_count"]').min,'1');
   assert.equal(doc.querySelector('[name="service_users_count"]').step,'1');
   const form=doc.querySelector('form');
@@ -32,22 +32,19 @@ test('septic form dates and users validate and retain values with errors',()=>{
     assert.ok(validateForm(form,module).errors.service_users_count);
   }
   form.elements.service_users_count.value='1';
-  for(const value of ['','2026-02-30','2026-09-30']) {
-    form.elements.end_date.value=value;
-    assert.ok(validateForm(form,module).errors.end_date);
-  }
-  form.elements.end_date.value='2026-10-01';
+  form.elements.remark.value='';
   assert.deepEqual(validateForm(form,module).errors,{});
-  doc=mount(formPage({module,group,record,values:{...record,service_users_count:8},errors:{end_date:'วันที่ผิด'}}));
+  doc=mount(formPage({module,group,record,values:{...record,service_users_count:8},errors:{remark:'ยาวเกินไป'}}));
   assert.equal(doc.querySelector('[name="service_users_count"]').value,'8');
-  assert.equal(doc.querySelector('[name="end_date"]').value,'2026-11-02');
-  assert.equal(doc.querySelector('[name="end_date"]').getAttribute('aria-invalid'),'true');
+  assert.equal(doc.querySelector('[name="remark"]').getAttribute('aria-invalid'),'true');
+  assert.equal(doc.querySelector('[name="remark"]').maxLength,1000);
+  assert.equal(doc.querySelector('[name="remark"]').required,false);
 });
 
 test('septic table retains every column, numeric values and unknown legacy users',()=>{
   mount();
   let doc=mount(listPage({module,group,params:new URLSearchParams(),records:[record]}));
-  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,5).map(th=>th.textContent.trim()),['วันเริ่ม','วันที่สิ้นสุด','จำนวนผู้ใช้บริการ','ปริมาตรสิ่งปฏิกูลรวม','ค่าธรรมเนียม']);
+  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,5).map(th=>th.textContent.trim()),['วันที่','จำนวนผู้ใช้บริการ','ปริมาณสิ่งปฏิกูล (ลบ.ม.)','จำนวนเงิน (บาท)','หมายเหตุ']);
   assert.doesNotMatch(doc.body.textContent,/สถานที่/);
   assert.match(doc.body.textContent,/1,250 คน/);
   assert.match(doc.body.textContent,/3.8 ลูกบาศก์เมตร/);
@@ -55,7 +52,6 @@ test('septic table retains every column, numeric values and unknown legacy users
   assert.ok(doc.querySelector('.data-table-scroll.overflow-x-auto'));
   assert.match(detailPage({module,group,record:{...record,service_users_count:null}}),/ไม่ระบุ/);
   doc=mount(formPage({module,group}));
-  assert.equal(doc.querySelector('[name="end_date"]').value,'');
   assert.match(doc.querySelector('[name="service_date"]').value,/^\d{4}-\d{2}-\d{2}$/);
 });
 
