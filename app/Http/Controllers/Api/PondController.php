@@ -111,6 +111,8 @@ class PondController extends Controller
                 'last_collected_on' => $lastCollected?->collected_on,
                 'last_drying_days' => $lastCollected ? $days($lastCollected->released_on, $lastCollected->collected_on) : null,
                 'last_dried_weight' => $lastCollected ? (float) $lastCollected->dried_weight : null,
+                // The only release that may be cancelled: this pit's most recent one.
+                'last_batch_id' => $lastRelease?->id,
             ],
         ];
     }
@@ -201,5 +203,25 @@ class PondController extends Controller
         });
 
         return response()->json(['data' => (array) DB::table('sludge_drying_batches')->find($row->id), 'message' => 'บันทึกการเก็บตะกอนแห้งแล้ว']);
+    }
+
+    /** ยกเลิกการปล่อยตะกอน: removes the pit's most recent release so its cycle comes back. */
+    public function cancel(Request $request, int $batch): JsonResponse
+    {
+        abort_unless($request->user()->can('fermentation-ponds.update'), 403);
+        $row = DB::table('sludge_drying_batches')->find($batch);
+        abort_unless($row, 404);
+        $latest = DB::table('sludge_drying_batches')->where('pond_id', $row->pond_id)
+            ->orderByDesc('released_on')->orderByDesc('created_at')->orderByDesc('id')->first();
+        if ($latest->id !== $row->id) {
+            throw ValidationException::withMessages(['batch' => ['ยกเลิกได้เฉพาะการปล่อยตะกอนครั้งล่าสุดของบ่อนี้']]);
+        }
+
+        DB::transaction(function () use ($row) {
+            DB::table('sludge_drying_batches')->where('id', $row->id)->delete();
+            ServiceAudit::write('fermentation-ponds.release-cancelled', 'fermentation-ponds', $row->id, (array) $row, null);
+        });
+
+        return response()->json(['message' => 'ยกเลิกการปล่อยตะกอนแล้ว บ่อกลับเป็นรอบหมักเดิม']);
     }
 }

@@ -9,6 +9,7 @@
 import { apiRequest, apiPondsUrl, can } from '../api.js';
 import { showToast } from '../components/toast.js';
 import { navigate } from '../router.js';
+import { showConfirmModal } from '../components/confirmModal.js';
 import { esc, number, thaiDate } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
 import { pageHeading, primaryButton } from '../utils/layout.js';
@@ -118,6 +119,9 @@ export function bedSection(pond) {
   const canEdit = can('fermentation-ponds.update');
   const today = todayIso();
   const errorBox = '<p class="pond-form-error mt-2 hidden text-xs text-red-700" role="alert"></p>';
+  const cancelButton = canEdit && bed.last_batch_id
+    ? `<button type="button" data-action="cancel-release" data-batch-id="${esc(String(bed.last_batch_id))}" class="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-[#E5B8B5] bg-white px-4 text-sm text-[#991B1B] hover:bg-[#FDF3F2]">ยกเลิกการปล่อยตะกอนครั้งล่าสุด</button>`
+    : '';
   if (bed.status === 'drying') {
     return `
       <section class="pond-bed mt-4 border-t border-line pt-3" aria-label="ลานทรายตากตะกอน">
@@ -135,6 +139,7 @@ export function bedSection(pond) {
               <p class="text-[11px] text-muted">บันทึกแล้วจะเปิดหน้าเพิ่มข้อมูล "การบำบัดสิ่งปฏิกูล" ให้ โดยกรอกวันที่และปริมาณไว้แล้ว</p>
             </form>
           </details>` : ''}
+        ${cancelButton}
       </section>`;
   }
   const last = bed.last_collected_on
@@ -157,6 +162,7 @@ export function bedSection(pond) {
             <p class="text-[11px] text-muted">บันทึกแล้วบ่อจะกลับเป็นว่าง และเริ่มนับวันตากบนลานทราย</p>
           </form>
         </details>` : ''}
+      ${cancelButton}
     </section>`;
 }
 
@@ -235,7 +241,30 @@ export function bindPondsPage(root = document) {
   root.querySelectorAll('[data-action="select-pond"]').forEach(button => {
     button.addEventListener('click', () => select(Number(button.dataset.pondId)));
   });
-  root.querySelector('#pond-detail')?.addEventListener('click', event => {
+  root.querySelector('#pond-detail')?.addEventListener('click', async event => {
+    const cancel = event.target.closest('[data-action="cancel-release"]');
+    if (cancel) {
+      const ok = await showConfirmModal({
+        title: 'ยกเลิกการปล่อยตะกอน',
+        message: 'ลบการปล่อยตะกอนครั้งล่าสุดของบ่อนี้ (รวมข้อมูลการเก็บตะกอนแห้งของครั้งนั้น) บ่อจะกลับไปเป็นรอบหมักเดิม ใช้เมื่อบันทึกผิดหรือบันทึกทดสอบ',
+        confirmText: 'ยกเลิกการปล่อย',
+        variant: 'danger',
+        iconName: 'trash',
+      });
+      if (!ok) return;
+      cancel.disabled = true;
+      try {
+        const result = await apiRequest(`${apiPondsUrl()}/batches/${encodeURIComponent(cancel.dataset.batchId)}`, { method: 'DELETE' });
+        showToast(result?.message || 'ยกเลิกการปล่อยตะกอนแล้ว');
+        await loadPonds();
+        root.innerHTML = pondsPage();
+        bindPondsPage(root);
+      } catch (error) {
+        showToast(error?.errors?.batch?.[0] || error?.message || 'ยกเลิกไม่สำเร็จ', 'error');
+        cancel.disabled = false;
+      }
+      return;
+    }
     if (!event.target.closest('[data-action="close-pond-detail"]')) return;
     select(null, { fromScene: true });
     scene?.select(null);

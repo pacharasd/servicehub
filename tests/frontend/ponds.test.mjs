@@ -144,3 +144,15 @@ test('collecting dried sludge opens a septic-treatment form filled from the batc
   assert.equal(doc.querySelector('[name="fertilizer_remaining"]').value, '');
   assert.match(doc.querySelector('[role="status"]').textContent, /บ่อ 11/);
 });
+
+test('editors can cancel the latest release from the pit card; viewers cannot', async () => {
+  const { bedSection } = await import('../../src/views/ponds.js');
+  const drying = { ...ponds[4], status: 'empty', bed: { status: 'drying', batch_id: 9, last_batch_id: 9, released_on: '2026-11-24', released_volume: 11.5, drying_days: 7 } };
+  const done = { ...ponds[5], bed: { status: 'empty', last_batch_id: 4, last_collected_on: '2026-11-01', last_drying_days: 18, last_dried_weight: 412.5 } };
+  window.serviceHubUser = { roles: ['super-admin'], permissions: [] };
+  assert.equal(new JSDOM(bedSection(drying)).window.document.querySelector('[data-action="cancel-release"]').dataset.batchId, '9');
+  assert.equal(new JSDOM(bedSection(done)).window.document.querySelector('[data-action="cancel-release"]').dataset.batchId, '4');
+  assert.equal(new JSDOM(bedSection({ ...ponds[0], bed: { status: 'empty' } })).window.document.querySelector('[data-action="cancel-release"]'), null);
+  window.serviceHubUser = { roles: ['viewer'], permissions: ['fermentation-ponds.view'] };
+  assert.equal(new JSDOM(bedSection(drying)).window.document.querySelector('[data-action="cancel-release"]'), null);
+});

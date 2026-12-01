@@ -149,4 +149,35 @@ class SludgeDryingTest extends TestCase
         $this->assertSame('2026-12-01', $pond['cycle_start']);
         $this->assertEquals(2.5, $pond['volume']);
     }
+    public function test_cancelling_the_latest_release_restores_the_cycle(): void
+    {
+        $this->pump('2026-11-01', $this->pond(13), 6);
+        $first = $this->postJson("/api/ponds/{$this->pond(13)}/release", ['released_on' => '2026-11-10', 'released_volume' => 6])->json('data');
+        $this->postJson("/api/ponds/batches/{$first['id']}/collect", ['collected_on' => '2026-11-20', 'dried_weight' => 100])->assertOk();
+        $this->pump('2026-11-25', $this->pond(13), 3);
+        $second = $this->postJson("/api/ponds/{$this->pond(13)}/release", ['released_on' => '2026-11-28', 'released_volume' => 3])->json('data');
+        $this->assertSame($second['id'], $this->pondStatus(13)['bed']['last_batch_id']);
+
+        // Only the latest release of a pit can be cancelled.
+        $this->deleteJson("/api/ponds/batches/{$first['id']}")->assertUnprocessable()->assertJsonValidationErrors('batch');
+
+        $this->deleteJson("/api/ponds/batches/{$second['id']}")->assertOk();
+        $this->assertDatabaseMissing('sludge_drying_batches', ['id' => $second['id']]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'fermentation-ponds.release-cancelled', 'subject_id' => $second['id']]);
+        $pond = $this->pondStatus(13);
+        $this->assertSame('fermenting', $pond['status']);
+        $this->assertSame('2026-11-25', $pond['cycle_start']);
+        $this->assertSame('empty', $pond['bed']['status']);
+        $this->assertSame($first['id'], $pond['bed']['last_batch_id']);
+    }
+
+    public function test_viewer_cannot_cancel_a_release(): void
+    {
+        $this->pump('2026-11-01', $this->pond(14), 6);
+        $batch = $this->postJson("/api/ponds/{$this->pond(14)}/release", ['released_on' => '2026-11-10', 'released_volume' => 6])->json('data');
+        $viewer = User::factory()->create();
+        $viewer->assignRole('viewer');
+        $this->withSession(['auth_version' => 0])->actingAs($viewer)->deleteJson("/api/ponds/batches/{$batch['id']}")->assertForbidden();
+        $this->assertDatabaseHas('sludge_drying_batches', ['id' => $batch['id']]);
+    }
 }
