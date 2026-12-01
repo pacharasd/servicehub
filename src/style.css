@@ -433,3 +433,11 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
   .pond-plate::after { display: none; }
 }
 @media (max-width: 1023px) { section[aria-label="สรุปสถานะบ่อ"] > :last-child:nth-child(odd) { grid-column: span 2; } }
+/* Plates in the lane between rows: row 1 points up at its pit, row 2 points down at its pit. */
+.pond-plate.pond-plate-down::after { bottom: auto; top: -6px; border-right: 0; border-bottom: 0; border-left: 1.5px solid #FFFFFF; border-top: 1.5px solid #FFFFFF; }
+.pond-plate.pond-plate-down.is-hover { transform: translateY(2px); }
+.pond-row-label { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.pond-row-label small { font-size: 10px; font-weight: 400; color: var(--color-muted); }
+.pond-stage .pond-scene { aspect-ratio: 3 / 1; }
+.pond-bed-chip { font-size: 11px; padding: 2px 7px; }
+@media (max-width: 639px) { .pond-stage .pond-scene { aspect-ratio: auto; height: 560px; } }

@@ -9,7 +9,7 @@
  * labels are HTML (CSS2DRenderer) so the text stays crisp at a fixed size at any zoom.
  *
  * Water colour follows days fermented (utils/pondColors.js); a bed holding released
- * sludge is tinted wet, and its pit plate carries a "ตาก N วัน" tag. Static geometry is baked
+ * sludge is tinted wet and carries a "ตาก N วัน" chip on the bed itself. Static geometry is baked
  * into one merged mesh per material, the shadow map is drawn once, rendering happens
  * on demand, and every GPU resource is freed on dispose or when the container leaves
  * the document. The schematic has no real dimensions or orientation, so it draws no
@@ -21,16 +21,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { pondWaterColor } from '../utils/pondColors.js';
 
-const PIT = 3.2;          // pit outer footprint (schematic units)
-const WALL = 0.24;        // wall thickness
+const PIT = 3.7;          // pit outer footprint (schematic units)
+const WALL = 0.26;        // wall thickness
 const WALL_HEIGHT = 1.1;  // wall height above the yard
 const RIM = 0.08;         // rim cap height
 const PITCH = 4.3;        // centre-to-centre spacing along a row
-const ROW_Z = { 1: -3.9, 2: 3.9 };
-const SAND_DEPTH = 2.1;
+// Rows sit apart so the label lane between them (along the header pipe) holds both rows' plates.
+const ROW_Z = { 1: -6.3, 2: 6.3 };
+const SAND_DEPTH = 2.4;
 const SAND_GAP = 0.35;
 const HEADER_Z = 0;
-const LEFT_MARGIN = 7.5;  // room on the yard for the row labels
+const LEFT_MARGIN = 4.6;  // room on the yard for the row labels
 
 const COLORS = {
   background: 0xeef2ef,
@@ -246,6 +247,9 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
     // Sand drying bed on the outer side of the row, away from the header pipe.
     const bedZ = z + outward * (PIT / 2 + SAND_GAP + SAND_DEPTH / 2);
+    if (pond.bed?.status === 'drying') {
+      label('pond-bed-chip', `ตาก ${escapeHtml(pond.bed.drying_days)} วัน`, new THREE.Vector3(x, 0.2, bedZ));
+    }
     const tintedSand = withColor(sand, bedTint(pond));
     bake(tintedSand, sandMaterial, place(x, 0.12, bedZ), { cast: false });
     tintedSand.dispose();
@@ -268,8 +272,12 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     outline.visible = false;
     scene.add(outline);
 
-    const plate = label(`pond-plate pond-plate-${escapeHtml(pond.status)}`, `<b>${escapeHtml(pond.number)}</b><span>${escapeHtml(plateLine(pond))}</span>${pond.bed?.status === 'drying' ? `<i>ตาก ${escapeHtml(pond.bed.drying_days)} วัน</i>` : ''}`, new THREE.Vector3(x, WALL_HEIGHT + 0.3, z - PIT * 0.46)); // on the back rim, so the water stays visible
-    plate.object.center.set(0.5, 1); // the plate sits on top of the pit, pointer down
+    const plate = label(`pond-plate pond-plate-${escapeHtml(pond.status)}`, `<b>${escapeHtml(pond.number)}</b><span>${escapeHtml(plateLine(pond))}</span>`, new THREE.Vector3(x, WALL_HEIGHT + 0.2, z - Math.sign(z - HEADER_Z) * (PIT / 2 + 0.15)));
+    // Plates live in the lane between the rows, never over the water or the sand beds:
+    // row 1's hang below its pits (pointer up), row 2's stand above its pits (pointer down).
+    const hangs = z < HEADER_Z;
+    plate.object.center.set(0.5, hangs ? 0 : 1);
+    plate.element.classList.add(hangs ? 'pond-plate-down' : 'pond-plate-up');
     plate.element.dataset.pondId = String(pond.id);
     plate.element.addEventListener('pointerenter', event => setHover(pond.id, event));
     plate.element.addEventListener('pointerleave', () => setHover(null));
@@ -292,8 +300,8 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   for (const row of [1, 2]) {
     const rowPonds = ponds.filter(pond => pond.row === row).sort((a, b) => a.position - b.position);
     if (!rowPonds.length) continue;
-    const text = `แถวที่ ${row} · บ่อ ${rowPonds[0].number}–${rowPonds[rowPonds.length - 1].number}`;
-    label('pond-row-label', escapeHtml(text), new THREE.Vector3(yardLeft + LEFT_MARGIN / 2 + 0.2, 0.2, ROW_Z[row]));
+    const text = `แถว ${row}<small>บ่อ ${rowPonds[0].number}–${rowPonds[rowPonds.length - 1].number}</small>`;
+    label('pond-row-label', text, new THREE.Vector3(yardLeft + LEFT_MARGIN / 2 + 0.2, 0.2, ROW_Z[row]));
   }
 
   // ----- Views ----------------------------------------------------------------------
@@ -301,7 +309,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const yardCorners = [];
   for (const x of [yardLeft, yardRight]) for (const y of [0, WALL_HEIGHT + 2.4]) for (const zz of [-yardDepth / 2, yardDepth / 2]) yardCorners.push(new THREE.Vector3(x, y, zz));
   const DIRECTIONS = {
-    oblique: new THREE.Vector3(0, 1, 0.78).normalize(),
+    oblique: new THREE.Vector3(0, 1, 0.62).normalize(),
     top: new THREE.Vector3(0, 1, 0.0001).normalize(),
     front: new THREE.Vector3(0, 0.62, 1).normalize(),
     portrait: new THREE.Vector3(0.75, 1, 0).normalize(),
