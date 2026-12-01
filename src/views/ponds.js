@@ -3,8 +3,11 @@
  * แผนผังบ่อหมักสิ่งปฏิกูล 31 บ่อ (แถวที่ 1: บ่อ 1–16, แถวที่ 2: บ่อ 17–31) ลานทรายอยู่ด้านนอกของแต่ละแถว
  * The 2D map is the accessible, always-present view; the 3D scene is an enhancement
  * mounted afterwards (see components/pondScene.js) and shares the same selection.
+ * Editors release fermented sludge to a pit's sand bed (the pit becomes empty) and later
+ * record the dried sludge collected; the bed counts drying days in between.
  */
 import { apiRequest, apiPondsUrl, can } from '../api.js';
+import { showToast } from '../components/toast.js';
 import { esc, number, thaiDate } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
 import { pageHeading, primaryButton } from '../utils/layout.js';
@@ -35,6 +38,9 @@ export async function loadPonds() {
 }
 
 const statusOf = pond => POND_STATUS[pond.status] || POND_STATUS.empty;
+const bedOf = pond => pond.bed || { status: 'empty' };
+const isDrying = pond => bedOf(pond).status === 'drying';
+const todayIso = () => state.meta.today || new Date().toISOString().slice(0, 10);
 const dayText = pond => pond.status === 'fermenting' ? `เหลือ ${number(pond.days_left)} วัน` : pond.status === 'ready' ? 'ครบแล้ว' : 'ว่าง';
 
 function pondTile(pond, selectedId) {
@@ -42,11 +48,11 @@ function pondTile(pond, selectedId) {
   return `
     <li class="pond-cell">
       <button type="button" class="pond-tile pond-${esc(pond.status)}"${waterStyle(pond)} data-action="select-pond" data-pond-id="${esc(String(pond.id))}"
-        aria-pressed="${selected}" aria-label="${esc(pond.name)}: ${esc(statusOf(pond).label)}${pond.status === 'fermenting' ? ` เหลือ ${esc(String(pond.days_left))} วัน` : ''}">
+        aria-pressed="${selected}" aria-label="${esc(pond.name)}: ${esc(statusOf(pond).label)}${pond.status === 'fermenting' ? ` เหลือ ${esc(String(pond.days_left))} วัน` : ''}${isDrying(pond) ? ` ลานทรายกำลังตากตะกอน ${esc(String(bedOf(pond).drying_days))} วัน` : ''}">
         <span class="pond-tile-number">${esc(String(pond.number))}</span>
         <span class="pond-tile-state">${esc(dayText(pond))}</span>
       </button>
-      <span class="pond-sand" aria-hidden="true"></span>
+      <span class="pond-sand${isDrying(pond) ? ' pond-sand-drying' : ''}" aria-hidden="true">${isDrying(pond) ? `ตาก ${number(bedOf(pond).drying_days)} วัน` : ''}</span>
     </li>`;
 }
 
@@ -87,7 +93,57 @@ export function pondDetail(pond) {
       ${row('ใส่ล่าสุด', pond.last_fill ? thaiDate(pond.last_fill) : '—')}
       ${row('จำนวนครั้งที่ใส่ในรอบนี้', `${number(pond.fills)} ครั้ง`)}
       ${row('ปริมาณในรอบนี้', `${number(pond.volume)} <span class="text-xs font-normal text-muted">ลบ.ม.</span>`)}
-    </dl>`;
+    </dl>
+    ${bedSection(pond)}`;
+}
+
+const field = (label, input) => `<label class="block text-xs font-bold text-ink">${label}${input}</label>`;
+
+/** ลานทรายตากตะกอน: drying-day count, plus release (ปล่อยตะกอน) and collect (เก็บตะกอนแห้ง) forms for editors. */
+export function bedSection(pond) {
+  const bed = bedOf(pond);
+  const canEdit = can('fermentation-ponds.update');
+  const today = todayIso();
+  const errorBox = '<p class="pond-form-error mt-2 hidden text-xs text-red-700" role="alert"></p>';
+  if (bed.status === 'drying') {
+    return `
+      <section class="pond-bed mt-4 border-t border-line pt-3" aria-label="ลานทรายตากตะกอน">
+        <h4 class="text-sm font-bold text-ink">ลานทรายตากตะกอน</h4>
+        <p class="mt-1 type-kpi tabular-nums text-ink">${number(bed.drying_days)} <span class="text-sm font-normal text-muted">วันที่ตากแล้ว</span></p>
+        <p class="text-xs text-muted">ปล่อยตะกอนเมื่อ ${thaiDate(bed.released_on)} · ${number(bed.released_volume)} ลบ.ม.</p>
+        ${canEdit ? `
+          <details class="pond-action mt-3">
+            <summary class="pond-action-toggle">เก็บตะกอนแห้ง</summary>
+            <form class="mt-3 space-y-3" data-pond-form="collect" data-batch-id="${esc(String(bed.batch_id))}" novalidate>
+              ${field('วันที่เก็บ', `<input class="field mt-1" type="date" name="collected_on" value="${esc(today)}" min="${esc(bed.released_on)}" max="${esc(today)}" required>`)}
+              ${field('น้ำหนักตะกอนแห้ง (กก.)', '<input class="field mt-1" type="number" name="dried_weight" min="0" step="0.001" inputmode="decimal" required>')}
+              ${errorBox}
+              <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark">บันทึกการเก็บตะกอนแห้ง</button>
+            </form>
+          </details>` : ''}
+      </section>`;
+  }
+  const last = bed.last_collected_on
+    ? ` · เก็บล่าสุด ${thaiDate(bed.last_collected_on)} (ตาก ${number(bed.last_drying_days)} วัน · ${number(bed.last_dried_weight)} กก.)`
+    : '';
+  return `
+    <section class="pond-bed mt-4 border-t border-line pt-3" aria-label="ลานทรายตากตะกอน">
+      <h4 class="text-sm font-bold text-ink">ลานทรายตากตะกอน</h4>
+      <p class="mt-1 text-xs text-muted">ลานว่าง${last}</p>
+      ${canEdit && pond.status !== 'empty' ? `
+        <details class="pond-action mt-3">
+          <summary class="pond-action-toggle">ปล่อยตะกอนลงลานทราย</summary>
+          <form class="mt-3 space-y-3" data-pond-form="release" data-pond-id="${esc(String(pond.id))}" novalidate>
+            ${pond.status === 'fermenting' ? `<p class="text-xs text-[#8A4B0B]">บ่อนี้หมักยังไม่ครบ 28 วัน (เหลือ ${number(pond.days_left)} วัน)</p>` : ''}
+            ${field('วันที่ปล่อยตะกอน', `<input class="field mt-1" type="date" name="released_on" value="${esc(today)}" min="${esc(pond.cycle_start || '')}" max="${esc(today)}" required>`)}
+            ${field('ปริมาณที่ปล่อย (ลบ.ม.)', `<input class="field mt-1" type="number" name="released_volume" value="${esc(String(pond.volume ?? ''))}" min="0" step="0.001" inputmode="decimal" required>`)}
+            ${field('หมายเหตุ', '<input class="field mt-1" type="text" name="remark" maxlength="1000" placeholder="ไม่บังคับ">')}
+            ${errorBox}
+            <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark">บันทึกการปล่อยตะกอน</button>
+            <p class="text-[11px] text-muted">บันทึกแล้วบ่อจะกลับเป็นว่าง และเริ่มนับวันตากบนลานทราย</p>
+          </form>
+        </details>` : ''}
+    </section>`;
 }
 
 export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = state.selected } = {}) {
@@ -99,11 +155,12 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
 
   return `
     ${pageHeading('', 'แผนผังบ่อหมักสิ่งปฏิกูล', 'สถานะบ่อหมักทั้ง 31 บ่อ นับรอบหมัก 28 วันจากวันแรกที่ใส่ ข้อมูลจากรายการงานสูบสิ่งปฏิกูล', action, stopCode('septic-pumpings'), `สาย 3 · งานสูบสิ่งปฏิกูล · ${number(ponds.length)} บ่อ · หมักบ่อละ ${number(meta.ferment_days || 28)} วัน`)}
-    <section aria-label="สรุปสถานะบ่อ" class="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-[#D8DDD8] lg:grid-cols-4">
+    <section aria-label="สรุปสถานะบ่อ" class="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-[#D8DDD8] lg:grid-cols-5">
       ${cell('ว่าง', number(count('empty')), 'บ่อ', 'empty')}
       ${cell('กำลังหมัก', number(count('fermenting')), 'บ่อ', 'fermenting')}
       ${cell('หมักครบ 28 วัน', number(count('ready')), 'บ่อ', 'ready')}
       ${cell('ปริมาณที่กำลังหมัก', number(fermentingVolume), 'ลบ.ม.')}
+      ${cell('ลานทรายที่กำลังตาก', number(ponds.filter(isDrying).length), 'ลาน', 'sand-drying')}
     </section>
     <section aria-labelledby="pond-3d-title" class="min-w-0 overflow-hidden rounded-md border border-line bg-white">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
@@ -127,7 +184,8 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
           <li class="flex items-center gap-2"><span class="pond-swatch pond-empty" aria-hidden="true"></span>ว่าง</li>
           <li class="flex items-center gap-2">กำลังหมัก<span class="text-[11px]">วันแรก</span><span class="pond-scale" style="background:${FERMENT_GRADIENT}" aria-hidden="true"></span><span class="text-[11px]">วันที่ 28</span></li>
           <li class="flex items-center gap-2"><span class="pond-swatch pond-ready" aria-hidden="true"></span>หมักครบ 28 วัน</li>
-          <li class="flex items-center gap-2"><span class="pond-swatch pond-sand-swatch" aria-hidden="true"></span>ลานทรายตากตะกอน</li>
+          <li class="flex items-center gap-2"><span class="pond-swatch pond-sand-swatch" aria-hidden="true"></span>ลานทรายว่าง</li>
+          <li class="flex items-center gap-2"><span class="pond-swatch pond-sand-drying" aria-hidden="true"></span>ลานทรายกำลังตากตะกอน</li>
         </ul>
       </section>
     <section aria-labelledby="pond-map-title" class="mt-6 rounded-md border border-line bg-white">
@@ -168,6 +226,33 @@ export function bindPondsPage(root = document) {
     select(null, { fromScene: true });
     scene?.select(null);
   });
+  root.querySelector('#pond-detail')?.addEventListener('submit', async event => {
+    const form = event.target.closest('form[data-pond-form]');
+    if (!form) return;
+    event.preventDefault();
+    const kind = form.dataset.pondForm;
+    const errorBox = form.querySelector('.pond-form-error');
+    const submit = form.querySelector('button[type="submit"]');
+    const body = Object.fromEntries(new FormData(form));
+    const url = kind === 'release'
+      ? `${apiPondsUrl()}/${encodeURIComponent(form.dataset.pondId)}/release`
+      : `${apiPondsUrl()}/batches/${encodeURIComponent(form.dataset.batchId)}/collect`;
+    if (submit) submit.disabled = true;
+    try {
+      const result = await apiRequest(url, { method: 'POST', body });
+      showToast(result?.message || (kind === 'release' ? 'บันทึกการปล่อยตะกอนแล้ว' : 'บันทึกการเก็บตะกอนแห้งแล้ว'));
+      await loadPonds();
+      root.innerHTML = pondsPage();
+      bindPondsPage(root);
+    } catch (error) {
+      const messages = error?.errors ? Object.values(error.errors).flat() : [error?.message || 'บันทึกไม่สำเร็จ'];
+      if (errorBox) {
+        errorBox.textContent = messages.join(' ');
+        errorBox.classList.remove('hidden');
+      }
+      if (submit) submit.disabled = false;
+    }
+  });
   root.querySelector('[data-action="pond-view-reset"]')?.addEventListener('click', () => scene?.resetView());
   root.querySelector('[data-action="pond-view-top"]')?.addEventListener('click', () => scene?.topView());
 
@@ -183,7 +268,7 @@ export function bindPondsPage(root = document) {
         selected: state.selected,
         onSelect: id => select(id, { fromScene: true }),
         tooltip: container.querySelector('[data-pond-tooltip]'),
-        describe: pond => `${pond.name} · ${statusOf(pond).label}${pond.status === 'fermenting' ? ` · เหลือ ${pond.days_left} วัน` : ''}`,
+        describe: pond => `${pond.name} · ${statusOf(pond).label}${pond.status === 'fermenting' ? ` · เหลือ ${pond.days_left} วัน` : ''}${isDrying(pond) ? ` · ลานทรายตาก ${bedOf(pond).drying_days} วัน` : ''}`,
       });
       status?.remove();
     })

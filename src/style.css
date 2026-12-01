@@ -389,3 +389,12 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
 .pond-swatch.pond-fermenting { background: linear-gradient(90deg, #A8E0B8, #B9CF5A 35%, #D99A3A 70%, #9C5A1E); border-color: #9C5A1E; }
 .pond-swatch.pond-ready { background: #5A3A1A; border-color: #5A3A1A; }
 .pond-progress > span { background: linear-gradient(90deg, #A8E0B8, #B9CF5A 35%, #D99A3A 70%, #9C5A1E); }
+
+/* Sand drying beds: a bed holding released sludge reads darker (wet) and shows its drying-day count. */
+.pond-sand.pond-sand-drying { display: flex; align-items: center; justify-content: center; height: 22px; background: #7A5A33 repeating-linear-gradient(135deg, rgb(255 255 255 / .08) 0 2px, transparent 2px 6px); color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.pond-swatch.pond-sand-drying { background: #7A5A33; border-color: #5C4224; }
+.pond-action > summary { list-style: none; }
+.pond-action > summary::-webkit-details-marker { display: none; }
+.pond-action-toggle { display: flex; min-height: 44px; align-items: center; justify-content: center; border: 1px solid var(--color-primary); border-radius: 6px; padding: 0 14px; color: var(--color-primary); font-size: var(--type-body-size); font-weight: 700; cursor: pointer; }
+.pond-action-toggle:hover { background: #EEF2EF; }
+.pond-action[open] > .pond-action-toggle { background: #EEF2EF; }

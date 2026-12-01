@@ -1,7 +1,8 @@
 /**
  * src/components/pondScene.js
  * 3D model of the 31 septic fermentation pits: two rows of concrete pits on a concrete
- * yard, a sand drying bed on the outer side of every pit, a shared header pipe between the rows,
+ * yard, a sand drying bed on the outer side of every pit (tinted wet and labelled with its
+ * drying days while it holds released sludge), a shared header pipe between the rows,
  * and a numbered marker above every pit. Water colour follows the pit's status.
  *
  * Renders on demand (no idle loop), loads only on the pond map route, and frees every
@@ -76,6 +77,25 @@ function markerTexture(label, fill) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+  return texture;
+}
+
+function bedLabelTexture(text) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(10, 42, 37, 0.92)';
+  ctx.beginPath();
+  ctx.roundRect(6, 10, 244, 76, 14);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 42px "IBM Plex Sans Thai", "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 50);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
@@ -170,18 +190,27 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const floorMaterial = material({ color: COLORS.floor, roughness: 1 });
   const sandTexture = track(noiseTexture(COLORS.sand, 34));
   sandTexture.repeat.set(2, 2);
-  const sandMaterial = material({ map: sandTexture, roughness: 1 });
+  // Sand beds share one material; a bed holding released sludge is tinted wet (dark) and
+  // lightens over its first two weeks of drying. The tint is a visual cue only: there is no
+  // fixed drying target, the label above the bed carries the actual day count.
+  const sandMaterial = material({ map: sandTexture, roughness: 1, vertexColors: true });
+  const WET = new THREE.Color(0.42, 0.32, 0.22);
+  const DRYING = new THREE.Color(0.82, 0.76, 0.68);
+  const bedTint = pond => {
+    if (pond.bed?.status !== 'drying') return new THREE.Color(1, 1, 1);
+    return WET.clone().lerp(DRYING, Math.min(1, Math.max(0, (pond.bed.drying_days || 0) / 14)));
+  };
+  const withColor = (geometry, color) => {
+    const tinted = geometry.clone();
+    const colors = new Float32Array(tinted.attributes.position.count * 3);
+    for (let i = 0; i < colors.length; i += 3) { colors[i] = color.r; colors[i + 1] = color.g; colors[i + 2] = color.b; }
+    tinted.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return tinted;
+  };
   const valveMaterial = material({ color: COLORS.valve, roughness: 0.4, metalness: 0.6 });
   // One water material; each pit's colour (graded by days fermented) rides in vertex colours.
   const waterMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.22, metalness: 0.04 });
-  const tintedWater = hex => {
-    const geometry = water.clone();
-    const color = new THREE.Color(hex);
-    const colors = new Float32Array(geometry.attributes.position.count * 3);
-    for (let i = 0; i < colors.length; i += 3) { colors[i] = color.r; colors[i + 1] = color.g; colors[i + 2] = color.b; }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    return geometry;
-  };
+  const tintedWater = hex => withColor(water, new THREE.Color(hex));
   const sideWall = box(WALL, WALL_HEIGHT, PIT);
   const endWall = box(PIT - WALL * 2, WALL_HEIGHT, WALL);
   const capSide = box(WALL + 0.06, 0.06, PIT + 0.06);
@@ -189,6 +218,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const floor = box(PIT - WALL * 2, 0.08, PIT - WALL * 2);
   const water = track(new THREE.PlaneGeometry(PIT - WALL * 2, PIT - WALL * 2));
   const sand = box(PIT, 0.1, SAND_DEPTH);
+  const bedLabelGeometry = track(new THREE.PlaneGeometry(PIT - 0.3, (PIT - 0.3) * 96 / 256));
   const branch = track(new THREE.CylinderGeometry(0.11, 0.11, 1, 14));
   const valveBody = track(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 16));
   const outlineGeometry = track(new THREE.EdgesGeometry(new THREE.BoxGeometry(PIT + 0.32, WALL_HEIGHT + 0.12, PIT + 0.32)));
@@ -234,7 +264,18 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     }
 
     // Sand drying bed on the outer side of each row, away from the shared header pipe.
-    bake(sand, sandMaterial, place(x, 0.1, z + Math.sign(z - HEADER_Z) * (PIT / 2 + 0.35 + SAND_DEPTH / 2)), { cast: false });
+    const bedZ = z + Math.sign(z - HEADER_Z) * (PIT / 2 + 0.35 + SAND_DEPTH / 2);
+    const tintedSand = withColor(sand, bedTint(pond));
+    bake(tintedSand, sandMaterial, place(x, 0.1, bedZ), { cast: false });
+    tintedSand.dispose();
+    if (pond.bed?.status === 'drying') {
+      // Lies flat on the sand so it never hides behind a pit or its number marker.
+      const label = new THREE.Mesh(bedLabelGeometry, track(new THREE.MeshBasicMaterial({ map: track(bedLabelTexture(`ตาก ${pond.bed.drying_days} วัน`)), transparent: true, depthWrite: false })));
+      label.rotation.x = -Math.PI / 2;
+      label.position.set(x, 0.17, bedZ);
+      label.renderOrder = 9;
+      scene.add(label);
+    }
 
     // Branch pipe from the pit's header side to the shared header, with a valve on the rim.
     const towardHeader = Math.sign(HEADER_Z - z);
@@ -423,6 +464,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   let selectedId = null;
   const api = {
     select(id, { focus = false } = {}) {
+      if (tooltip) tooltip.hidden = true;
       if (selectedId !== null) {
         const previous = pits.get(selectedId);
         if (previous) {

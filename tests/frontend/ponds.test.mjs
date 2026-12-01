@@ -89,3 +89,39 @@ test('fermenting tiles and badge carry the graded colour and the cycle day', () 
   assert.match(doc.querySelector('#pond-detail .pond-badge').textContent, /กำลังหมัก วันที่ 12/);
   assert.ok(doc.querySelector('.pond-scale'));
 });
+
+test('sand bed shows drying days, and editors get release / collect forms', async () => {
+  const { bedSection } = await import('../../src/views/ponds.js');
+  window.serviceHubUser = { roles: ['super-admin'], permissions: [] };
+  const drying = { ...ponds[4], status: 'empty', bed: { status: 'drying', batch_id: 9, released_on: '2026-11-24', released_volume: 11.5, drying_days: 7 } };
+  let doc = new JSDOM(bedSection(drying)).window.document;
+  assert.match(doc.body.textContent.replace(/\s+/g, ' '), /7 วันที่ตากแล้ว/);
+  const collect = doc.querySelector('form[data-pond-form="collect"]');
+  assert.equal(collect.dataset.batchId, '9');
+  assert.ok(collect.querySelector('input[name="collected_on"][min="2026-11-24"]'));
+  assert.ok(collect.querySelector('input[name="dried_weight"][required]'));
+  assert.equal(doc.querySelector('form[data-pond-form="release"]'), null);
+
+  const ready = { ...ponds[5], bed: { status: 'empty', last_collected_on: '2026-11-01', last_drying_days: 18, last_dried_weight: 412.5 } };
+  doc = new JSDOM(bedSection(ready)).window.document;
+  const release = doc.querySelector('form[data-pond-form="release"]');
+  assert.equal(release.dataset.pondId, '106');
+  assert.equal(release.querySelector('input[name="released_volume"]').value, '8');
+  assert.match(doc.body.textContent, /ตาก 18 วัน/);
+
+  // Empty pit: nothing to release. Viewer: no forms at all.
+  assert.equal(new JSDOM(bedSection({ ...ponds[0], bed: { status: 'empty' } })).window.document.querySelector('form'), null);
+  window.serviceHubUser = { roles: ['viewer'], permissions: ['fermentation-ponds.view'] };
+  assert.equal(new JSDOM(bedSection(drying)).window.document.querySelector('form'), null);
+  assert.equal(new JSDOM(bedSection(ready)).window.document.querySelector('form'), null);
+});
+
+test('2D map labels drying beds and the summary counts them', () => {
+  const withBeds = ponds.map(p => p.number === 3 ? { ...p, status: 'empty', bed: { status: 'drying', batch_id: 1, released_on: '2026-11-20', released_volume: 5, drying_days: 11 } } : { ...p, bed: { status: 'empty' } });
+  const doc = new JSDOM(pondsPage({ ponds: withBeds, meta: { ferment_days: 28 }, selected: null })).window.document;
+  const strip = doc.querySelector('[data-pond-id="103"]').parentElement.querySelector('.pond-sand');
+  assert.ok(strip.classList.contains('pond-sand-drying'));
+  assert.equal(strip.textContent, 'ตาก 11 วัน');
+  assert.match(doc.querySelector('[data-pond-id="103"]').getAttribute('aria-label'), /ลานทรายกำลังตากตะกอน 11 วัน/);
+  assert.match(doc.querySelector('[aria-label="สรุปสถานะบ่อ"]').textContent.replace(/\s+/g, ' '), /ลานทรายที่กำลังตาก\s*1 ลาน/);
+});

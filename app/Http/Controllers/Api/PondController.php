@@ -3,65 +3,197 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\ServiceAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Status of the 31 septic fermentation pits (บ่อหมักสิ่งปฏิกูล).
+ * Status of the 31 septic fermentation pits (บ่อหมักสิ่งปฏิกูล) and their sand drying beds.
  *
- * A cycle starts with the first fill of an empty or finished pit and ferments for
+ * A pit cycle starts with the first fill after the pit was last emptied and ferments for
  * FERMENT_DAYS from that first fill; further fills inside the window join the cycle.
+ * Releasing sludge onto the pit's sand bed empties the pit (fills on or before the release
+ * date belong to the released cycle) and starts a drying batch, counted in days until the
+ * dried sludge is collected. There is no fixed drying target: staff decide when it is dry.
  */
 class PondController extends Controller
 {
     public const FERMENT_DAYS = 28;
 
+    private function today(): Carbon
+    {
+        return Carbon::today('Asia/Bangkok');
+    }
+
+    /** Fills of one pit, or all pits, grouped by pond_id. */
+    private function fills(?int $pondId = null): Collection
+    {
+        return DB::table('septic_pumpings')
+            ->whereNotNull('pond_id')->whereNull('deleted_at')
+            ->when($pondId, fn ($q) => $q->where('pond_id', $pondId))
+            ->orderBy('service_date')->orderBy('id')
+            ->get(['pond_id', 'service_date', 'volume'])
+            ->groupBy('pond_id');
+    }
+
+    private function batches(?int $pondId = null): Collection
+    {
+        return DB::table('sludge_drying_batches')
+            ->when($pondId, fn ($q) => $q->where('pond_id', $pondId))
+            ->orderBy('released_on')->orderBy('id')
+            ->get()
+            ->groupBy('pond_id');
+    }
+
+    /** Current fermentation cycle of a pit, ignoring fills already released to the bed. */
+    private function cycle(Collection $fills, ?string $lastRelease): ?array
+    {
+        $cycle = null;
+        foreach ($fills as $fill) {
+            if ($lastRelease !== null && $fill->service_date <= $lastRelease) {
+                continue;
+            }
+            $date = Carbon::parse($fill->service_date, 'Asia/Bangkok')->startOfDay();
+            if (! $cycle || $date->gte($cycle['start']->copy()->addDays(self::FERMENT_DAYS))) {
+                $cycle = ['start' => $date, 'volume' => 0.0, 'fills' => 0, 'last' => $date];
+            }
+            $cycle['volume'] += (float) $fill->volume;
+            $cycle['fills']++;
+            $cycle['last'] = $date;
+        }
+
+        return $cycle;
+    }
+
+    private function describe(object $pond, Collection $fills, Collection $batches): array
+    {
+        $today = $this->today();
+        $lastRelease = $batches->max('released_on');
+        $cycle = $this->cycle($fills, $lastRelease);
+        $readyOn = $cycle ? $cycle['start']->copy()->addDays(self::FERMENT_DAYS) : null;
+        $daysLeft = $readyOn ? max(0, (int) $today->diffInDays($readyOn, false)) : null;
+
+        $open = $batches->first(fn ($batch) => $batch->collected_on === null);
+        $lastCollected = $batches->filter(fn ($batch) => $batch->collected_on !== null)->sortBy('collected_on')->last();
+        $days = fn (string $from, Carbon|string $to) => (int) Carbon::parse($from, 'Asia/Bangkok')->startOfDay()
+            ->diffInDays(is_string($to) ? Carbon::parse($to, 'Asia/Bangkok')->startOfDay() : $to, false);
+
+        return [
+            'id' => $pond->id,
+            'number' => (int) preg_replace('/\D/', '', $pond->name),
+            'name' => $pond->name,
+            'row' => (int) $pond->row_number,
+            'position' => (int) $pond->position,
+            'is_active' => (bool) $pond->is_active,
+            'status' => ! $cycle ? 'empty' : ($daysLeft > 0 ? 'fermenting' : 'ready'),
+            'cycle_start' => $cycle ? $cycle['start']->toDateString() : null,
+            'last_fill' => $cycle ? $cycle['last']->toDateString() : null,
+            'ready_on' => $readyOn?->toDateString(),
+            'days_left' => $cycle ? $daysLeft : null,
+            'volume' => $cycle ? round($cycle['volume'], 3) : 0,
+            'fills' => $cycle ? $cycle['fills'] : 0,
+            'bed' => [
+                'status' => $open ? 'drying' : 'empty',
+                'batch_id' => $open?->id,
+                'released_on' => $open?->released_on,
+                'released_volume' => $open ? (float) $open->released_volume : null,
+                'drying_days' => $open ? max(0, $days($open->released_on, $today)) : null,
+                'last_collected_on' => $lastCollected?->collected_on,
+                'last_drying_days' => $lastCollected ? $days($lastCollected->released_on, $lastCollected->collected_on) : null,
+                'last_dried_weight' => $lastCollected ? (float) $lastCollected->dried_weight : null,
+            ],
+        ];
+    }
+
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->can('fermentation-ponds.view'), 403);
 
-        $today = Carbon::today('Asia/Bangkok');
-        $fills = DB::table('septic_pumpings')
-            ->whereNotNull('pond_id')->whereNull('deleted_at')
-            ->orderBy('service_date')->orderBy('id')
-            ->get(['pond_id', 'service_date', 'volume'])
-            ->groupBy('pond_id');
-
+        $fills = $this->fills();
+        $batches = $this->batches();
         $data = DB::table('fermentation_ponds')->orderBy('row_number')->orderBy('position')->get()
-            ->map(function ($pond) use ($fills, $today) {
-                $cycle = null;
-                foreach ($fills->get($pond->id, collect()) as $fill) {
-                    $date = Carbon::parse($fill->service_date, 'Asia/Bangkok')->startOfDay();
-                    if (! $cycle || $date->gte($cycle['start']->copy()->addDays(self::FERMENT_DAYS))) {
-                        $cycle = ['start' => $date, 'volume' => 0.0, 'fills' => 0, 'last' => $date];
-                    }
-                    $cycle['volume'] += (float) $fill->volume;
-                    $cycle['fills']++;
-                    $cycle['last'] = $date;
-                }
+            ->map(fn ($pond) => $this->describe($pond, $fills->get($pond->id, collect()), $batches->get($pond->id, collect())))
+            ->values();
 
-                $readyOn = $cycle ? $cycle['start']->copy()->addDays(self::FERMENT_DAYS) : null;
-                $daysLeft = $readyOn ? max(0, (int) $today->diffInDays($readyOn, false)) : null;
+        return response()->json(['data' => $data, 'meta' => ['ferment_days' => self::FERMENT_DAYS, 'today' => $this->today()->toDateString()]]);
+    }
 
-                return [
-                    'id' => $pond->id,
-                    'number' => (int) preg_replace('/\D/', '', $pond->name),
-                    'name' => $pond->name,
-                    'row' => (int) $pond->row_number,
-                    'position' => (int) $pond->position,
-                    'is_active' => (bool) $pond->is_active,
-                    'status' => ! $cycle ? 'empty' : ($daysLeft > 0 ? 'fermenting' : 'ready'),
-                    'cycle_start' => $cycle ? $cycle['start']->toDateString() : null,
-                    'last_fill' => $cycle ? $cycle['last']->toDateString() : null,
-                    'ready_on' => $readyOn?->toDateString(),
-                    'days_left' => $cycle ? $daysLeft : null,
-                    'volume' => $cycle ? round($cycle['volume'], 3) : 0,
-                    'fills' => $cycle ? $cycle['fills'] : 0,
-                ];
-            })->values();
+    /** ปล่อยตะกอนจากบ่อลงลานทราย: empties the pit and starts a drying batch on its bed. */
+    public function release(Request $request, int $pond): JsonResponse
+    {
+        abort_unless($request->user()->can('fermentation-ponds.update'), 403);
+        $row = DB::table('fermentation_ponds')->find($pond);
+        abort_unless($row, 404);
 
-        return response()->json(['data' => $data, 'meta' => ['ferment_days' => self::FERMENT_DAYS, 'today' => $today->toDateString()]]);
+        $state = $this->describe($row, $this->fills($pond)->get($pond, collect()), $this->batches($pond)->get($pond, collect()));
+        $validated = $request->validate([
+            'released_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$this->today()->toDateString()]
+                + ($state['cycle_start'] ? [3 => 'after_or_equal:'.$state['cycle_start']] : []),
+            'released_volume' => ['required', 'numeric', 'min:0', 'max:99999999999.999', 'decimal:0,3'],
+            'remark' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'released_on.before_or_equal' => 'วันที่ปล่อยตะกอนต้องไม่เกินวันนี้',
+            'released_on.after_or_equal' => 'วันที่ปล่อยตะกอนต้องไม่ก่อนวันเริ่มรอบหมัก',
+        ]);
+
+        if ($state['status'] === 'empty') {
+            throw ValidationException::withMessages(['pond' => [$row->name.' ยังไม่มีสิ่งปฏิกูลในรอบหมัก จึงยังปล่อยตะกอนไม่ได้']]);
+        }
+        if ($state['bed']['status'] === 'drying') {
+            throw ValidationException::withMessages(['pond' => ['ลานทรายของ'.$row->name.' ยังมีตะกอนตากอยู่ ต้องเก็บตะกอนแห้งก่อน']]);
+        }
+
+        $id = DB::transaction(function () use ($request, $pond, $validated) {
+            $id = DB::table('sludge_drying_batches')->insertGetId([
+                'pond_id' => $pond,
+                'released_on' => $validated['released_on'],
+                'released_volume' => $validated['released_volume'],
+                'remark' => ($validated['remark'] ?? null) ?: null,
+                'created_by' => $request->user()->id,
+                'updated_by' => $request->user()->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            ServiceAudit::write('fermentation-ponds.released', 'fermentation-ponds', $id, null, ['pond_id' => $pond, ...$validated]);
+
+            return $id;
+        });
+
+        return response()->json(['data' => (array) DB::table('sludge_drying_batches')->find($id), 'message' => 'บันทึกการปล่อยตะกอนลงลานทรายแล้ว'], 201);
+    }
+
+    /** เก็บตะกอนแห้ง: closes the drying batch and frees the sand bed. */
+    public function collect(Request $request, int $batch): JsonResponse
+    {
+        abort_unless($request->user()->can('fermentation-ponds.update'), 403);
+        $row = DB::table('sludge_drying_batches')->find($batch);
+        abort_unless($row, 404);
+        if ($row->collected_on !== null) {
+            throw ValidationException::withMessages(['batch' => ['ตะกอนชุดนี้เก็บไปแล้ว']]);
+        }
+
+        $validated = $request->validate([
+            'collected_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$row->released_on, 'before_or_equal:'.$this->today()->toDateString()],
+            'dried_weight' => ['required', 'numeric', 'min:0', 'max:99999999999.999', 'decimal:0,3'],
+        ], [
+            'collected_on.after_or_equal' => 'วันที่เก็บต้องไม่ก่อนวันที่ปล่อยตะกอน',
+            'collected_on.before_or_equal' => 'วันที่เก็บต้องไม่เกินวันนี้',
+        ]);
+
+        DB::transaction(function () use ($request, $row, $validated) {
+            DB::table('sludge_drying_batches')->where('id', $row->id)->update([
+                'collected_on' => $validated['collected_on'],
+                'dried_weight' => $validated['dried_weight'],
+                'updated_by' => $request->user()->id,
+                'updated_at' => now(),
+            ]);
+            ServiceAudit::write('fermentation-ponds.collected', 'fermentation-ponds', $row->id, ['collected_on' => null], $validated);
+        });
+
+        return response()->json(['data' => (array) DB::table('sludge_drying_batches')->find($row->id), 'message' => 'บันทึกการเก็บตะกอนแห้งแล้ว']);
     }
 }
