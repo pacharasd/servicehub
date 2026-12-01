@@ -384,8 +384,8 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
   .pond-stage .pond-scene { height: 520px; }
   .pond-detail-card { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 60%; }
 }
-/* Day-graded water scale (src/utils/pondColors.js): fresh light green -> deep green -> olive; ochre = 28 days done. */
+/* Day-graded water scale (src/utils/pondColors.js): light green -> yellow-green -> orange -> brown; dark brown = 28 days done. */
 .pond-scale { display: inline-block; width: 96px; height: 10px; border-radius: 2px; border: 1px solid rgb(27 43 39 / .2); }
-.pond-swatch.pond-fermenting { background: linear-gradient(90deg, #8CC9A6, #1F5D4C 55%, #56622F); border-color: #1F5D4C; }
-.pond-swatch.pond-ready { background: #7C6A33; border-color: #7C6A33; }
-.pond-progress > span { background: linear-gradient(90deg, #8CC9A6, #1F5D4C 55%, #56622F); }
+.pond-swatch.pond-fermenting { background: linear-gradient(90deg, #A8E0B8, #B9CF5A 35%, #D99A3A 70%, #9C5A1E); border-color: #9C5A1E; }
+.pond-swatch.pond-ready { background: #5A3A1A; border-color: #5A3A1A; }
+.pond-progress > span { background: linear-gradient(90deg, #A8E0B8, #B9CF5A 35%, #D99A3A 70%, #9C5A1E); }

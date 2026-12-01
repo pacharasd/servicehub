@@ -1,18 +1,19 @@
 /**
  * src/utils/pondColors.js
  * Water colour of a fermentation pit, graded by days fermented:
- * fresh light green on day 0 → deep pit green mid-cycle → olive near day 28,
- * and ochre once the 28 days are complete. Shared by the 3D scene and the 2D map.
+ * light green on day 0 → yellow-green → orange → brown by day 28,
+ * and dark brown once the 28 days are complete. Shared by the 3D scene and the 2D map.
  */
 export const FERMENT_DAYS = 28;
 
 // [progress 0..1, colour]
 const STOPS = [
-  [0, '#8CC9A6'],
-  [0.55, '#1F5D4C'],
-  [1, '#56622F'],
+  [0, '#A8E0B8'],
+  [0.35, '#B9CF5A'],
+  [0.7, '#D99A3A'],
+  [1, '#9C5A1E'],
 ];
-export const READY_COLOR = '#7C6A33';
+export const READY_COLOR = '#5A3A1A';
 export const EMPTY_COLOR = '#E4E7E2';
 
 const toRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));

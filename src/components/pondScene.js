@@ -306,6 +306,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
   // ----- On-demand render loop ---------------------------------------------------
   let frame = 0;
+  let userMoved = false;
   let disposed = false;
   let keepAliveUntil = 0;
   let tween = null;
@@ -349,6 +350,12 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    // Until the visitor moves the camera, keep the yard framed to the panel's current size.
+    if (!userMoved && selectedId === null && views) {
+      const home = views.home();
+      camera.position.copy(home.position);
+      controls.target.copy(home.target);
+    }
     requestRender();
   };
 
@@ -404,7 +411,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   renderer.domElement.addEventListener('pointerleave', onPointerLeave);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
-  controls.addEventListener('start', () => requestRender(1500));
+  controls.addEventListener('start', () => { userMoved = true; requestRender(1500); });
   controls.addEventListener('change', () => requestRender(200));
 
   const resizeObserver = new ResizeObserver(resize);
@@ -432,7 +439,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
       }
       requestRender();
     },
-    resetView() { flyTo(views.home()); },
+    resetView() { userMoved = false; flyTo(views.home()); },
     topView() { flyTo(views.top()); },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pickables: pickables.length }; },
     dispose,
