@@ -39,6 +39,7 @@ import {
 } from './views/references.js';
 import { renderProfileView } from './views/profile.js';
 import { renderAuditLogsView } from './views/auditLogs.js';
+import { loadPonds, pondsPage, bindPondsPage, disposePondScene } from './views/ponds.js';
 import { reportBody } from './reports.js';
 
 const app = document.querySelector('#app');
@@ -219,6 +220,26 @@ const routes = {
     if (!ctx.isCurrent()) return;
     mountShell(app, content, 'waste-types', [{ label: 'ประเภทขยะมูลฝอย', current: true }]);
     initCustomSelects();
+  },
+  ponds: async (ctx) => {
+    if (!can('fermentation-ponds.view')) {
+      navigate('#/dashboard');
+      return;
+    }
+    disposePondScene();
+    expandActiveSidebarGroup('fermentation-ponds');
+    const crumbs = [{ label: 'งานสูบสิ่งปฏิกูล', href: '#/module/septic-pumpings', code: stopCode('septic-pumpings') }, { label: 'แผนผังบ่อหมัก', current: true }];
+    mountShell(app, '<section class="rounded-md border border-line bg-white p-6" role="status">กำลังโหลดสถานะบ่อหมัก…</section>', 'fermentation-ponds', crumbs);
+    try {
+      await loadPonds();
+    } catch (error) {
+      if (!ctx.isCurrent()) return;
+      mountShell(app, `<section role="alert" class="rounded-md border border-red-200 bg-red-50 p-5 text-sm text-red-700"><p class="font-semibold">โหลดสถานะบ่อหมักไม่สำเร็จ</p><p class="mt-1">${esc(error.message || '')}</p></section>`, 'fermentation-ponds', crumbs);
+      return;
+    }
+    if (!ctx.isCurrent()) return;
+    mountShell(app, pondsPage(), 'fermentation-ponds', crumbs);
+    bindPondsPage(document.getElementById('main-content'));
   },
   profile: async (ctx) => {
     expandActiveSidebarGroup('profile');

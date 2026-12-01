@@ -37,7 +37,7 @@ export const sidebarItems = [
     icon: 'droplet',
     children: [
       { module: 'drain-cleanings', label: 'งานลอกท่อระบายน้ำ', children: [{module:'drain-work-types',href:'#/drain-work-types',label:'ประเภทงานลอกท่อ'}] },
-      { module: 'septic-pumpings', label: 'งานสูบสิ่งปฏิกูล' },
+      { module: 'septic-pumpings', label: 'งานสูบสิ่งปฏิกูล', children: [{ module: 'fermentation-ponds', href: '#/ponds', label: 'แผนผังบ่อหมัก' }] },
       { module: 'septic-treatments', label: 'การบำบัดสิ่งปฏิกูล' },
     ],
   },

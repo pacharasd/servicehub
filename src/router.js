@@ -83,6 +83,7 @@ export function resolveRouteTitle(routeData) {
   if (root === 'cleaning-zones') return 'เขตรักษาความสะอาด';
   if (root === 'drain-work-types') return 'ประเภทงานลอกท่อ';
   if (root === 'waste-types') return 'ประเภทขยะมูลฝอย';
+  if (root === 'ponds') return 'แผนผังบ่อหมักสิ่งปฏิกูล';
   if (root === 'reports') {
     const mod = modules.find((m) => m.id === second);
     return mod?.short || 'รายงาน';

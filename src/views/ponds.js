@@ -1,0 +1,183 @@
+/**
+ * src/views/ponds.js
+ * แผนผังบ่อหมักสิ่งปฏิกูล 31 บ่อ (แถวที่ 1: บ่อ 1–16, แถวที่ 2: บ่อ 17–31) พร้อมลานทรายใต้บ่อ
+ * The 2D map is the accessible, always-present view; the 3D scene is an enhancement
+ * mounted afterwards (see components/pondScene.js) and shares the same selection.
+ */
+import { apiRequest, apiPondsUrl, can } from '../api.js';
+import { esc, number, thaiDate } from '../utils/format.js';
+import { icon } from '../utils/icons.js';
+import { pageHeading, primaryButton } from '../utils/layout.js';
+import { stopCode } from '../data.js';
+
+export const POND_STATUS = {
+  empty: { label: 'ว่าง', note: 'พร้อมรับสิ่งปฏิกูล' },
+  fermenting: { label: 'กำลังหมัก', note: 'อยู่ในรอบหมัก 28 วัน' },
+  ready: { label: 'หมักครบ 28 วัน', note: 'พร้อมปล่อยลงลานทราย' },
+};
+
+let state = { ponds: [], meta: {}, selected: null };
+let scene = null;
+
+export async function loadPonds() {
+  const result = await apiRequest(apiPondsUrl());
+  state = { ...state, ponds: result.data || [], meta: result.meta || {} };
+  if (!state.ponds.some(pond => pond.id === state.selected)) state.selected = null;
+  return state;
+}
+
+const statusOf = pond => POND_STATUS[pond.status] || POND_STATUS.empty;
+const dayText = pond => pond.status === 'fermenting' ? `เหลือ ${number(pond.days_left)} วัน` : pond.status === 'ready' ? 'ครบแล้ว' : 'ว่าง';
+
+function pondTile(pond, selectedId) {
+  const selected = pond.id === selectedId;
+  return `
+    <li class="pond-cell">
+      <button type="button" class="pond-tile pond-${esc(pond.status)}" data-action="select-pond" data-pond-id="${esc(String(pond.id))}"
+        aria-pressed="${selected}" aria-label="${esc(pond.name)}: ${esc(statusOf(pond).label)}${pond.status === 'fermenting' ? ` เหลือ ${esc(String(pond.days_left))} วัน` : ''}">
+        <span class="pond-tile-number">${esc(String(pond.number))}</span>
+        <span class="pond-tile-state">${esc(dayText(pond))}</span>
+      </button>
+      <span class="pond-sand" aria-hidden="true"></span>
+    </li>`;
+}
+
+function pondRow(rowNumber, ponds, selectedId) {
+  const rowPonds = ponds.filter(pond => pond.row === rowNumber).sort((a, b) => a.position - b.position);
+  if (!rowPonds.length) return '';
+  const first = rowPonds[0].number;
+  const last = rowPonds[rowPonds.length - 1].number;
+  return `
+    <div class="pond-row">
+      <h3 class="pond-row-title">แถวที่ ${rowNumber} <span>บ่อ ${first}–${last}</span></h3>
+      <ol class="pond-row-grid" style="--pond-count:${rowPonds.length}">${rowPonds.map(pond => pondTile(pond, selectedId)).join('')}</ol>
+    </div>`;
+}
+
+export function pondDetail(pond) {
+  if (!pond) {
+    return `<p class="text-sm text-muted">เลือกบ่อจากแผนผังเพื่อดูรอบหมัก วันครบกำหนด และปริมาณที่ใส่</p>`;
+  }
+  const status = statusOf(pond);
+  const row = (label, value) => `<div class="flex items-baseline justify-between gap-4 border-b border-line py-2.5 last:border-b-0"><dt class="text-sm text-muted">${label}</dt><dd class="m-0 text-right text-sm font-bold tabular-nums text-ink">${value}</dd></div>`;
+  return `
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h3 class="text-lg font-bold text-ink">${esc(pond.name)}</h3>
+        <p class="mt-0.5 text-xs text-muted">แถวที่ ${esc(String(pond.row))} · ตำแหน่งที่ ${esc(String(pond.position))}</p>
+      </div>
+      <span class="pond-badge pond-${esc(pond.status)}">${esc(status.label)}</span>
+    </div>
+    ${pond.status === 'fermenting' ? `
+      <div class="mt-4">
+        <p class="type-kpi tabular-nums text-ink">${number(pond.days_left)} <span class="text-sm font-normal text-muted">วันจะครบกำหนด</span></p>
+        <div class="pond-progress mt-2" role="progressbar" aria-label="ความคืบหน้ารอบหมัก" aria-valuemin="0" aria-valuemax="${esc(String(state.meta.ferment_days || 28))}" aria-valuenow="${esc(String((state.meta.ferment_days || 28) - pond.days_left))}"><span style="width:${Math.min(100, Math.max(0, ((state.meta.ferment_days || 28) - pond.days_left) / (state.meta.ferment_days || 28) * 100))}%"></span></div>
+      </div>` : `<p class="mt-4 text-sm text-muted">${esc(status.note)}</p>`}
+    <dl class="m-0 mt-4">
+      ${row('เริ่มรอบหมัก', pond.cycle_start ? thaiDate(pond.cycle_start) : '—')}
+      ${row('ครบ 28 วัน', pond.ready_on ? thaiDate(pond.ready_on) : '—')}
+      ${row('ใส่ล่าสุด', pond.last_fill ? thaiDate(pond.last_fill) : '—')}
+      ${row('จำนวนครั้งที่ใส่ในรอบนี้', `${number(pond.fills)} ครั้ง`)}
+      ${row('ปริมาณในรอบนี้', `${number(pond.volume)} <span class="text-xs font-normal text-muted">ลบ.ม.</span>`)}
+    </dl>`;
+}
+
+export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = state.selected } = {}) {
+  const count = key => ponds.filter(pond => pond.status === key).length;
+  const fermentingVolume = ponds.filter(pond => pond.status === 'fermenting').reduce((sum, pond) => sum + Number(pond.volume || 0), 0);
+  const selectedPond = ponds.find(pond => pond.id === selected) || null;
+  const action = can('septic-pumpings.create') ? primaryButton('บันทึกการสูบ', '#/module/septic-pumpings/new') : '';
+  const cell = (label, value, unit, tone = '') => `<div class="bg-white px-5 py-4"><p class="flex items-center gap-2 text-sm text-muted">${tone ? `<span class="pond-swatch pond-${tone}" aria-hidden="true"></span>` : ''}${label}</p><p class="dashboard-kpi-number type-kpi mt-1 text-ink">${value} <span class="text-sm font-normal text-muted">${unit}</span></p></div>`;
+
+  return `
+    ${pageHeading('', 'แผนผังบ่อหมักสิ่งปฏิกูล', 'สถานะบ่อหมักทั้ง 31 บ่อ นับรอบหมัก 28 วันจากวันแรกที่ใส่ ข้อมูลจากรายการงานสูบสิ่งปฏิกูล', action, stopCode('septic-pumpings'), `สาย 3 · งานสูบสิ่งปฏิกูล · ${number(ponds.length)} บ่อ · หมักบ่อละ ${number(meta.ferment_days || 28)} วัน`)}
+    <section aria-label="สรุปสถานะบ่อ" class="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-[#D8DDD8] lg:grid-cols-4">
+      ${cell('ว่าง', number(count('empty')), 'บ่อ', 'empty')}
+      ${cell('กำลังหมัก', number(count('fermenting')), 'บ่อ', 'fermenting')}
+      ${cell('หมักครบ 28 วัน', number(count('ready')), 'บ่อ', 'ready')}
+      ${cell('ปริมาณที่กำลังหมัก', number(fermentingVolume), 'ลบ.ม.')}
+    </section>
+    <div class="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <section aria-labelledby="pond-3d-title" class="min-w-0 overflow-hidden rounded-md border border-line bg-white">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
+          <div>
+            <h2 id="pond-3d-title" class="text-base font-bold text-ink">ภาพจำลองบ่อหมัก 3 มิติ</h2>
+            <p class="mt-0.5 text-xs text-muted">ลากเพื่อหมุนมุมมอง เลื่อนเพื่อซูม คลิกที่บ่อเพื่อดูรายละเอียด</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-action="pond-view-reset" class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-sm text-ink hover:bg-canvas">${icon('grid', 15)}มุมมองเริ่มต้น</button>
+            <button type="button" data-action="pond-view-top" class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-sm text-ink hover:bg-canvas">${icon('layers', 15)}มุมบน</button>
+          </div>
+        </div>
+        <div id="pond-scene" class="pond-scene" role="img" aria-label="ภาพจำลองสามมิติของบ่อหมัก ${esc(String(ponds.length))} บ่อ ว่าง ${count('empty')} บ่อ กำลังหมัก ${count('fermenting')} บ่อ หมักครบแล้ว ${count('ready')} บ่อ">
+          <p class="pond-scene-status" data-pond-scene-status>กำลังเตรียมภาพจำลอง…</p>
+          <div class="pond-tooltip" data-pond-tooltip hidden></div>
+        </div>
+        <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-3 text-xs text-muted sm:px-5" aria-label="คำอธิบายสี">
+          <li class="flex items-center gap-2"><span class="pond-swatch pond-empty" aria-hidden="true"></span>ว่าง</li>
+          <li class="flex items-center gap-2"><span class="pond-swatch pond-fermenting" aria-hidden="true"></span>กำลังหมัก</li>
+          <li class="flex items-center gap-2"><span class="pond-swatch pond-ready" aria-hidden="true"></span>หมักครบ 28 วัน</li>
+          <li class="flex items-center gap-2"><span class="pond-swatch pond-sand-swatch" aria-hidden="true"></span>ลานทรายตากตะกอน</li>
+        </ul>
+      </section>
+      <aside aria-labelledby="pond-detail-title" class="min-w-0 rounded-md border border-line bg-white">
+        <h2 id="pond-detail-title" class="border-b border-line bg-[#F3F5F2] px-5 py-3 text-base font-bold text-ink">รายละเอียดบ่อ</h2>
+        <div id="pond-detail" class="px-5 py-4" aria-live="polite">${pondDetail(selectedPond)}</div>
+      </aside>
+    </div>
+    <section aria-labelledby="pond-map-title" class="mt-6 rounded-md border border-line bg-white">
+      <div class="border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
+        <h2 id="pond-map-title" class="text-base font-bold text-ink">ผังบ่อ</h2>
+        <p class="mt-0.5 text-xs text-muted">ตัวเลขคือเลขบ่อ ใต้บ่อแต่ละบ่อคือลานทรายตากตะกอน</p>
+      </div>
+      <div class="pond-map px-4 py-5 sm:px-5">
+        ${pondRow(1, ponds, selected)}
+        <div class="pond-pipe" aria-hidden="true"><span>ท่อรวม</span></div>
+        ${pondRow(2, ponds, selected)}
+      </div>
+    </section>`;
+}
+
+/** Wire selection between the 2D map, the detail panel and the 3D scene. */
+export function bindPondsPage(root = document) {
+  const select = (id, { fromScene = false } = {}) => {
+    state.selected = id;
+    const pond = state.ponds.find(item => item.id === id) || null;
+    const detail = root.querySelector('#pond-detail');
+    if (detail) detail.innerHTML = pondDetail(pond);
+    root.querySelectorAll('[data-action="select-pond"]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.pondId) === id)));
+    if (!fromScene) scene?.select(id, { focus: true });
+  };
+
+  root.querySelectorAll('[data-action="select-pond"]').forEach(button => {
+    button.addEventListener('click', () => select(Number(button.dataset.pondId)));
+  });
+  root.querySelector('[data-action="pond-view-reset"]')?.addEventListener('click', () => scene?.resetView());
+  root.querySelector('[data-action="pond-view-top"]')?.addEventListener('click', () => scene?.topView());
+
+  const container = root.querySelector('#pond-scene');
+  if (!container) return;
+  scene?.dispose();
+  scene = null;
+  const status = container.querySelector('[data-pond-scene-status]');
+  import('../components/pondScene.js')
+    .then(({ createPondScene }) => {
+      if (!container.isConnected) return;
+      scene = createPondScene(container, state.ponds, {
+        selected: state.selected,
+        onSelect: id => select(id, { fromScene: true }),
+        tooltip: container.querySelector('[data-pond-tooltip]'),
+        describe: pond => `${pond.name} · ${statusOf(pond).label}${pond.status === 'fermenting' ? ` · เหลือ ${pond.days_left} วัน` : ''}`,
+      });
+      status?.remove();
+    })
+    .catch(() => {
+      if (status) status.textContent = 'เครื่องนี้แสดงภาพ 3 มิติไม่ได้ ใช้ผังบ่อด้านล่างแทน';
+      container.classList.add('pond-scene-unavailable');
+    });
+}
+
+export function disposePondScene() {
+  scene?.dispose();
+  scene = null;
+}

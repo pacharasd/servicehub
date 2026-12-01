@@ -33,6 +33,7 @@
                 'login' => route('login'),
                 'logout' => route('logout'),
                 'apiUsers' => route('api.users.index'),
+                'apiPonds' => route('api.ponds.index'),
                 'apiRoles' => route('api.roles.index'),
                 'apiProfile' => route('api.profile.show'),
                 'apiProfilePassword' => route('api.profile.password'),

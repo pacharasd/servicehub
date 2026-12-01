@@ -40,5 +40,5 @@ Route::middleware(['auth', EnsureActiveAccount::class])->group(function () {
 
     Route::get('/{any}', function () {
         return view('app');
-    })->where('any', 'dashboard|users|profile|audit-logs|reports|cleaning-zones|waste-types|module/.*');
+    })->where('any', 'dashboard|users|profile|audit-logs|reports|cleaning-zones|waste-types|ponds|module/.*');
 });

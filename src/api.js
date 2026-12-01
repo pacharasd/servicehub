@@ -272,3 +272,10 @@ export function apiPatch(url, data, options = {}) {
 export function apiDelete(url, options = {}) {
   return apiRequest(url, { ...options, method: 'DELETE' });
 }
+
+/**
+ * สร้าง URL สำหรับสถานะบ่อหมักสิ่งปฏิกูล
+ */
+export function apiPondsUrl() {
+  return window.serviceHubUrls?.apiPonds || '/api/ponds';
+}
