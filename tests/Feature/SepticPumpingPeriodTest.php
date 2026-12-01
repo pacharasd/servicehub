@@ -60,7 +60,7 @@ class SepticPumpingPeriodTest extends TestCase
         $this->postJson('/api/activities/septic-pumpings', [...$body, 'service_date' => '2026-10-02'])->assertCreated();
         $this->getJson('/api/activities/septic-pumpings?q=2026-10&from=2026-10-01&to=2026-10-02&per_page=1&page=2')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.id', $id);
         $csv = $this->get('/api/activities/septic-pumpings/export?from=2026-10-01&to=2026-10-01')->assertOk()->streamedContent();
-        $this->assertStringContainsString('service_date,service_users_count,volume,fee_amount,remark', $csv);
+        $this->assertStringContainsString('service_date,service_users_count,volume,fee_amount,pond_id,remark', $csv);
         $this->assertStringNotContainsString('location', $csv);
         $this->assertDatabaseHas('septic_pumpings', ['id' => $id, 'volume' => 3.8, 'fee_amount' => 100]);
     }

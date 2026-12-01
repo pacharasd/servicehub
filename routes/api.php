@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\PondController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReferenceRecordController;
 use App\Http\Controllers\Api\RoleController;
@@ -31,6 +32,7 @@ Route::middleware(['web', 'auth', EnsureActiveAccount::class])->group(function (
     Route::get('/references/{type}/{record}', [ReferenceRecordController::class, 'show'])->name('api.references.show');
     Route::put('/references/{type}/{record}', [ReferenceRecordController::class, 'update'])->name('api.references.update');
     Route::delete('/references/{type}/{record}', [ReferenceRecordController::class, 'destroy'])->name('api.references.destroy');
+    Route::get('/ponds', [PondController::class, 'index'])->name('api.ponds.index');
     Route::get('/users', [UserController::class, 'index'])->name('api.users.index');
     Route::post('/users', [UserController::class, 'store'])->name('api.users.store');
     Route::put('/users/{user}', [UserController::class, 'update'])->name('api.users.update');

@@ -89,7 +89,7 @@ class ReportWorkbookTest extends TestCase
                     'decimal' => 3.8,
                     'integer' => 2,
                     'drain_work_types' => DB::table($kind)->insertGetId(['code' => 'TEST', 'name' => 'ประเภททดสอบ', 'is_active' => true]),
-                    'cleaning_zones', 'waste_types' => DB::table($kind)->value('id'),
+                    'cleaning_zones', 'waste_types', 'fermentation_ponds' => DB::table($kind)->value('id'),
                     default => 'ข้อความภาษาไทยยาวสำหรับตรวจการขึ้นบรรทัด',
                 };
             }

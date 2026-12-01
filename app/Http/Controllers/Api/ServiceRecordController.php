@@ -47,7 +47,7 @@ class ServiceRecordController extends Controller
                 }
                 $referenceMatches = [];
                 foreach ($definition['fields'] as $column => $type) {
-                    if (in_array($type, ['cleaning_zones', 'waste_types', 'drain_work_types'], true)) {
+                    if (in_array($type, ['cleaning_zones', 'waste_types', 'drain_work_types', 'fermentation_ponds'], true)) {
                         $referenceMatches[$column] = DB::table($type)->where(function ($q) use ($type, $term) {
                             $q->where('name', 'like', '%'.addcslashes($term, '%_\\').'%');
                             if ($type === 'drain_work_types') {
@@ -69,7 +69,7 @@ class ServiceRecordController extends Controller
             }
         }
         foreach ($definition['fields'] as $column => $type) {
-            if (in_array($type, ['cleaning_zones', 'waste_types', 'drain_work_types'], true) && $request->filled($column)) {
+            if (in_array($type, ['cleaning_zones', 'waste_types', 'drain_work_types', 'fermentation_ponds'], true) && $request->filled($column)) {
                 $query->where($column, $request->input($column));
             }
         }
@@ -90,7 +90,7 @@ class ServiceRecordController extends Controller
         $data['created_by'] = $record->creator?->name ?? 'ไม่ระบุ';
         $data['updated_by'] = $record->editor?->name ?? 'ไม่ระบุ';
         foreach (ServiceCatalog::activity($module)['fields'] as $column => $table) {
-            if (! in_array($table, ['cleaning_zones', 'waste_types', 'drain_work_types'], true) || ! $record->{$column}) {
+            if (! in_array($table, ['cleaning_zones', 'waste_types', 'drain_work_types', 'fermentation_ponds'], true) || ! $record->{$column}) {
                 continue;
             }
             if (! isset($this->referenceCache[$table])) {
@@ -200,7 +200,7 @@ class ServiceRecordController extends Controller
         $columns = ['service_date', ...array_keys($fields)];
         $referenceMaps = [];
         foreach (array_unique(array_values($fields)) as $table) {
-            if (in_array($table, ['cleaning_zones', 'waste_types', 'drain_work_types'], true)) {
+            if (in_array($table, ['cleaning_zones', 'waste_types', 'drain_work_types', 'fermentation_ponds'], true)) {
                 $referenceMaps[$table] = DB::table($table)->pluck('name', 'id')->all();
             }
         }

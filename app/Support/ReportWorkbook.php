@@ -51,7 +51,7 @@ class ReportWorkbook
                 ['สร้างเมื่อ (เวลาไทย)', CarbonImmutable::now('Asia/Bangkok')->format('d/m/').(CarbonImmutable::now('Asia/Bangkok')->year + 543).' '.CarbonImmutable::now('Asia/Bangkok')->format('H:i')],
                 ['จำนวนรายการทั้งหมด', $total], ['หมวดงาน', 'จำนวนรายการ', 'ตัวชี้วัด', 'ปริมาณ', 'หน่วย', 'ชนิดค่า', 'วันที่อ้างอิง', 'หมายเหตุ']];
             $references = [];
-            foreach (['cleaning_zones', 'waste_types', 'drain_work_types'] as $table) {
+            foreach (['cleaning_zones', 'waste_types', 'drain_work_types', 'fermentation_ponds'] as $table) {
                 $references[$table] = DB::table($table)->get()->keyBy('id');
             }
             foreach ($datasets as $id => $rows) {

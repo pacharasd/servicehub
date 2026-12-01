@@ -293,6 +293,13 @@
           "required": true
         },
         {
+          "name": "pond_id",
+          "label": "บ่อหมักที่ใส่",
+          "type": "reference",
+          "reference": "fermentation-ponds",
+          "required": false
+        },
+        {
           "name": "remark",
           "label": "หมายเหตุ",
           "type": "text",

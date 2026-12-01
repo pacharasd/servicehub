@@ -51,11 +51,27 @@ export function invalidateActivityReference(type) {
   activityReferences[type] = [];
 }
 
+// Pit options read in pit order and say whether the pit is empty, fermenting or done.
+const pondNumber = item => Number(String(item.name).replace(/\D/g, '')) || 0;
+const pondStatusText = pond => pond.status === 'fermenting' ? `หมักอยู่ เหลือ ${number(pond.days_left)} วัน` : pond.status === 'ready' ? 'หมักครบ 28 วันแล้ว' : 'ว่าง';
+async function withPondStatus(items) {
+  const sorted = [...items].sort((a, b) => pondNumber(a) - pondNumber(b));
+  try {
+    const statusUrl = apiReferenceUrl('fermentation-ponds').replace(/references\/fermentation-ponds.*$/, 'ponds');
+    const { data = [] } = await apiRequest(statusUrl);
+    const byId = new Map(data.map(pond => [String(pond.id), pond]));
+    return sorted.map(item => byId.has(String(item.id)) ? { ...item, option_label: `${item.name} · ${pondStatusText(byId.get(String(item.id)))}` } : item);
+  } catch {
+    return sorted;
+  }
+}
+
 async function loadActivityReferences(module) {
   const types = [...new Set(module.fields.filter((field) => field.type === 'reference').map((field) => field.reference))];
   for (const type of types) {
     if (loadedReferenceTypes.has(type) || !can(`${type}.view`)) continue;
     activityReferences[type] = await allPages(apiReferenceUrl(type));
+    if (type === 'fermentation-ponds') activityReferences[type] = await withPondStatus(activityReferences[type]);
     loadedReferenceTypes.add(type);
   }
 }
@@ -123,10 +139,10 @@ export function fieldInput(field, value = '', error = '', references = activityR
   } else if (field.type === 'reference') {
     input = `
       <select ${common}>
-        <option value="" disabled ${!value ? 'selected' : ''}>เลือก${esc(field.label)}</option>
+        <option value="" ${field.required ? 'disabled' : ''} ${!value ? 'selected' : ''}>${field.required ? `เลือก${esc(field.label)}` : `ไม่ระบุ${esc(field.label)}`}</option>
         ${(references[field.reference] || []).filter((item) => item.is_active || String(item.id) === String(value)).map((item) => `
           <option value="${esc(item.id)}" data-code="${esc(item.code || '')}" ${String(value) === String(item.id) ? 'selected' : ''}>
-            ${esc(item.name)}${item.symbol ? ` (${esc(item.symbol)})` : ''}
+            ${esc(item.option_label || item.name)}${item.symbol ? ` (${esc(item.symbol)})` : ''}
           </option>
         `).join('')}
       </select>

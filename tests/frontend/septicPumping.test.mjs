@@ -44,7 +44,7 @@ test('septic form dates and users validate and retain values with errors',()=>{
 test('septic table retains every column, numeric values and unknown legacy users',()=>{
   mount();
   let doc=mount(listPage({module,group,params:new URLSearchParams(),records:[record]}));
-  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,5).map(th=>th.textContent.trim()),['วันที่','จำนวนผู้ใช้บริการ (คน)','ปริมาณสิ่งปฏิกูล (ลบ.ม.)','จำนวนเงิน (บาท)','หมายเหตุ']);
+  assert.deepEqual([...doc.querySelectorAll('th')].slice(0,6).map(th=>th.textContent.trim()),['วันที่','จำนวนผู้ใช้บริการ (คน)','ปริมาณสิ่งปฏิกูล (ลบ.ม.)','จำนวนเงิน (บาท)','บ่อหมักที่ใส่','หมายเหตุ']);
   assert.doesNotMatch(doc.body.textContent,/สถานที่/);
   assert.match(doc.querySelector('tbody').textContent,/1,250/);assert.doesNotMatch(doc.querySelector('tbody').textContent,/1,250 คน/);
   assert.match(doc.querySelector('tbody').textContent,/3.8/);
