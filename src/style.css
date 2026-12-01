@@ -370,3 +370,4 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
 @media (prefers-reduced-motion: reduce) { .pond-tile { transition: none; } .pond-tile:hover { transform: none; } }
 @media print { .pond-scene { display: none !important; } }
 @media (max-width: 639px) { .pond-scene { height: 500px; } }
+.pond-row-grid-r1 .pond-sand { order: -1; }

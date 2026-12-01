@@ -1,6 +1,6 @@
 /**
  * src/views/ponds.js
- * แผนผังบ่อหมักสิ่งปฏิกูล 31 บ่อ (แถวที่ 1: บ่อ 1–16, แถวที่ 2: บ่อ 17–31) พร้อมลานทรายใต้บ่อ
+ * แผนผังบ่อหมักสิ่งปฏิกูล 31 บ่อ (แถวที่ 1: บ่อ 1–16, แถวที่ 2: บ่อ 17–31) ลานทรายอยู่ด้านนอกของแต่ละแถว
  * The 2D map is the accessible, always-present view; the 3D scene is an enhancement
  * mounted afterwards (see components/pondScene.js) and shares the same selection.
  */
@@ -50,7 +50,7 @@ function pondRow(rowNumber, ponds, selectedId) {
   return `
     <div class="pond-row">
       <h3 class="pond-row-title">แถวที่ ${rowNumber} <span>บ่อ ${first}–${last}</span></h3>
-      <ol class="pond-row-grid" style="--pond-count:${rowPonds.length}">${rowPonds.map(pond => pondTile(pond, selectedId)).join('')}</ol>
+      <ol class="pond-row-grid pond-row-grid-r${rowNumber}" style="--pond-count:${rowPonds.length}">${rowPonds.map(pond => pondTile(pond, selectedId)).join('')}</ol>
     </div>`;
 }
 
@@ -128,7 +128,7 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
     <section aria-labelledby="pond-map-title" class="mt-6 rounded-md border border-line bg-white">
       <div class="border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
         <h2 id="pond-map-title" class="text-base font-bold text-ink">ผังบ่อ</h2>
-        <p class="mt-0.5 text-xs text-muted">ตัวเลขคือเลขบ่อ ใต้บ่อแต่ละบ่อคือลานทรายตากตะกอน</p>
+        <p class="mt-0.5 text-xs text-muted">ตัวเลขคือเลขบ่อ ลานทรายตากตะกอนอยู่ด้านนอกของแต่ละแถว ท่อรวมอยู่ตรงกลาง</p>
       </div>
       <div class="pond-map px-4 py-5 sm:px-5">
         ${pondRow(1, ponds, selected)}

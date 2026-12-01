@@ -1,7 +1,7 @@
 /**
  * src/components/pondScene.js
  * 3D model of the 31 septic fermentation pits: two rows of concrete pits on a concrete
- * yard, a sand drying bed in front of each pit, a shared header pipe between the rows,
+ * yard, a sand drying bed on the outer side of every pit, a shared header pipe between the rows,
  * and a numbered marker above every pit. Water colour follows the pit's status.
  *
  * Renders on demand (no idle loop), loads only on the pond map route, and frees every
@@ -14,9 +14,9 @@ const PIT = 3.2;          // pit outer footprint (m, schematic)
 const WALL = 0.22;        // wall thickness
 const WALL_HEIGHT = 1.15; // wall height above the yard
 const PITCH = 4.3;        // centre-to-centre spacing along a row
-const ROW_Z = { 1: -5.4, 2: 3.9 };
+const ROW_Z = { 1: -3.9, 2: 3.9 };
 const SAND_DEPTH = 2.1;
-const HEADER_Z = 0.15;
+const HEADER_Z = 0;
 const MARKER = 2.1;       // marker sprite size (world units)
 
 const COLORS = {
@@ -143,9 +143,9 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
   const yardTexture = track(noiseTexture(COLORS.yard, 14));
   yardTexture.repeat.set(12, 4);
-  const yardDepth = ROW_Z[2] - ROW_Z[1] + PIT + SAND_DEPTH * 2 + 4;
+  const yardDepth = ROW_Z[2] - ROW_Z[1] + PIT + (SAND_DEPTH + 0.35) * 2 + 3;
   const yard = new THREE.Mesh(box(halfWidth * 2 + 4, 0.12, yardDepth), material({ map: yardTexture, roughness: 0.95 }));
-  yard.position.set(0, 0, (ROW_Z[1] + ROW_Z[2]) / 2 + SAND_DEPTH / 2);
+  yard.position.set(0, 0, (ROW_Z[1] + ROW_Z[2]) / 2);
   yard.receiveShadow = true;
   scene.add(yard);
 
@@ -208,8 +208,8 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
       surface.castShadow = false;
     }
 
-    // Sand drying bed directly in front of (below, on the plan) each pit.
-    add(new THREE.Mesh(sand, sandMaterial), 0, 0.1, PIT / 2 + 0.35 + SAND_DEPTH / 2);
+    // Sand drying bed on the outer side of each row, away from the shared header pipe.
+    add(new THREE.Mesh(sand, sandMaterial), 0, 0.1, Math.sign(at.z - HEADER_Z) * (PIT / 2 + 0.35 + SAND_DEPTH / 2));
 
     // Branch pipe from the pit's header side to the shared header, with a valve on the rim.
     const towardHeader = Math.sign(HEADER_Z - at.z);
@@ -239,7 +239,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   }
 
   // ----- Camera framing ------------------------------------------------------------
-  const center = new THREE.Vector3(0, 0, (ROW_Z[1] + ROW_Z[2]) / 2 + 1);
+  const center = new THREE.Vector3(0, 0, (ROW_Z[1] + ROW_Z[2]) / 2);
   const fitDistance = () => {
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
