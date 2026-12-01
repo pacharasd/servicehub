@@ -54,4 +54,14 @@ test('summary counts and the selected pit detail', () => {
   assert.match(detail, /17 วันจะครบกำหนด/);
   assert.match(detail, /2 ครั้ง/);
   assert.match(pondDetail(null), /เลือกบ่อจากแผนผัง/);
+  assert.ok(doc.querySelector('#pond-detail [data-action="close-pond-detail"]'));
+});
+
+test('3D view is full width: no side panel, detail card hidden until a pit is picked', () => {
+  const doc = new JSDOM(pondsPage({ ponds, meta: {}, selected: null })).window.document;
+  assert.equal(doc.querySelector('aside'), null);
+  const card = doc.querySelector('.pond-stage #pond-detail');
+  assert.ok(card.hasAttribute('hidden'));
+  assert.equal(card.textContent.trim(), '');
+  assert.equal(doc.querySelector('#pond-scene #pond-detail'), null);
 });

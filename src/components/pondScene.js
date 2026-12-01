@@ -276,14 +276,14 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const fitDistance = () => {
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-    return Math.max((halfWidth + 3) / Math.tan(hFov / 2), (yardDepth / 2 + 3) / Math.tan(vFov / 2)) * 0.95;
+    return Math.max((halfWidth + 2.5) / Math.tan(hFov / 2), (yardDepth / 2 + 2) / Math.tan(vFov / 2)) * 0.93;
   };
   // Portrait screens look down the long axis instead, so the two rows run top to bottom.
   const portraitDistance = () => (halfWidth + 3) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.92;
   const views = {
     home: () => camera.aspect < 0.9
       ? { target: center.clone(), position: center.clone().add(new THREE.Vector3(0.42, 1, 0).normalize().multiplyScalar(portraitDistance())) }
-      : { target: center.clone(), position: center.clone().add(new THREE.Vector3(0, 0.95, 0.72).normalize().multiplyScalar(fitDistance())) },
+      : { target: center.clone(), position: center.clone().add(new THREE.Vector3(0, 0.82, 0.8).normalize().multiplyScalar(fitDistance())) },
     top: () => ({ target: center.clone(), position: center.clone().add(new THREE.Vector3(0, 1, 0.02).normalize().multiplyScalar(fitDistance() * 1.05)) }),
     pit: id => {
       const at = pits.get(id)?.at;

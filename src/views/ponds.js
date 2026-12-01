@@ -97,8 +97,7 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
       ${cell('หมักครบ 28 วัน', number(count('ready')), 'บ่อ', 'ready')}
       ${cell('ปริมาณที่กำลังหมัก', number(fermentingVolume), 'ลบ.ม.')}
     </section>
-    <div class="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <section aria-labelledby="pond-3d-title" class="min-w-0 overflow-hidden rounded-md border border-line bg-white">
+    <section aria-labelledby="pond-3d-title" class="min-w-0 overflow-hidden rounded-md border border-line bg-white">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
           <div>
             <h2 id="pond-3d-title" class="text-base font-bold text-ink">ภาพจำลองบ่อหมัก 3 มิติ</h2>
@@ -109,9 +108,12 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
             <button type="button" data-action="pond-view-top" class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-sm text-ink hover:bg-canvas">${icon('layers', 15)}มุมบน</button>
           </div>
         </div>
+        <div class="pond-stage">
         <div id="pond-scene" class="pond-scene" role="img" aria-label="ภาพจำลองสามมิติของบ่อหมัก ${esc(String(ponds.length))} บ่อ ว่าง ${count('empty')} บ่อ กำลังหมัก ${count('fermenting')} บ่อ หมักครบแล้ว ${count('ready')} บ่อ">
           <p class="pond-scene-status" data-pond-scene-status>กำลังเตรียมภาพจำลอง…</p>
           <div class="pond-tooltip" data-pond-tooltip hidden></div>
+        </div>
+        <div id="pond-detail" class="pond-detail-card" role="region" aria-label="รายละเอียดบ่อที่เลือก" aria-live="polite" ${selectedPond ? '' : 'hidden'}>${selectedPond ? pondDetailCard(selectedPond) : ''}</div>
         </div>
         <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-3 text-xs text-muted sm:px-5" aria-label="คำอธิบายสี">
           <li class="flex items-center gap-2"><span class="pond-swatch pond-empty" aria-hidden="true"></span>ว่าง</li>
@@ -120,11 +122,6 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
           <li class="flex items-center gap-2"><span class="pond-swatch pond-sand-swatch" aria-hidden="true"></span>ลานทรายตากตะกอน</li>
         </ul>
       </section>
-      <aside aria-labelledby="pond-detail-title" class="min-w-0 rounded-md border border-line bg-white">
-        <h2 id="pond-detail-title" class="border-b border-line bg-[#F3F5F2] px-5 py-3 text-base font-bold text-ink">รายละเอียดบ่อ</h2>
-        <div id="pond-detail" class="px-5 py-4" aria-live="polite">${pondDetail(selectedPond)}</div>
-      </aside>
-    </div>
     <section aria-labelledby="pond-map-title" class="mt-6 rounded-md border border-line bg-white">
       <div class="border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
         <h2 id="pond-map-title" class="text-base font-bold text-ink">ผังบ่อ</h2>
@@ -138,19 +135,30 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
     </section>`;
 }
 
-/** Wire selection between the 2D map, the detail panel and the 3D scene. */
+// Floating card over the 3D view: appears only once a pit is picked, closes with ×.
+const pondDetailCard = pond => `<button type="button" data-action="close-pond-detail" class="pond-detail-close" aria-label="ปิดรายละเอียดบ่อ">${icon('close', 16)}</button>${pondDetail(pond)}`;
+
+/** Wire selection between the 2D map, the floating detail card and the 3D scene. */
 export function bindPondsPage(root = document) {
   const select = (id, { fromScene = false } = {}) => {
     state.selected = id;
     const pond = state.ponds.find(item => item.id === id) || null;
     const detail = root.querySelector('#pond-detail');
-    if (detail) detail.innerHTML = pondDetail(pond);
+    if (detail) {
+      detail.innerHTML = pond ? pondDetailCard(pond) : '';
+      detail.hidden = !pond;
+    }
     root.querySelectorAll('[data-action="select-pond"]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.pondId) === id)));
     if (!fromScene) scene?.select(id, { focus: true });
   };
 
   root.querySelectorAll('[data-action="select-pond"]').forEach(button => {
     button.addEventListener('click', () => select(Number(button.dataset.pondId)));
+  });
+  root.querySelector('#pond-detail')?.addEventListener('click', event => {
+    if (!event.target.closest('[data-action="close-pond-detail"]')) return;
+    select(null, { fromScene: true });
+    scene?.select(null);
   });
   root.querySelector('[data-action="pond-view-reset"]')?.addEventListener('click', () => scene?.resetView());
   root.querySelector('[data-action="pond-view-top"]')?.addEventListener('click', () => scene?.topView());
