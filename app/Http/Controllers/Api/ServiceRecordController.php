@@ -102,7 +102,9 @@ class ServiceRecordController extends Controller
                 'cleaning_zone_id' => 'cleaning_zone',
                 'waste_type_id' => 'waste_type',
                 'drain_work_type_id' => 'drain_work_type',
-                default => $column,
+                'pond_id' => 'pond',
+                // Never overwrite the foreign key itself with its label.
+                default => $column.'_name',
             };
             $data[$alias] = $label;
             if ($column === 'drain_work_type_id') {

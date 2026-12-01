@@ -36,7 +36,7 @@ class PondController extends Controller
             ->whereNotNull('pond_id')->whereNull('deleted_at')
             ->when($pondId, fn ($q) => $q->where('pond_id', $pondId))
             ->orderBy('service_date')->orderBy('id')
-            ->get(['pond_id', 'service_date', 'volume'])
+            ->get(['id', 'pond_id', 'service_date', 'volume', 'created_at'])
             ->groupBy('pond_id');
     }
 
@@ -49,12 +49,18 @@ class PondController extends Controller
             ->groupBy('pond_id');
     }
 
-    /** Current fermentation cycle of a pit, ignoring fills already released to the bed. */
-    private function cycle(Collection $fills, ?string $lastRelease): ?array
+    /**
+     * Current fermentation cycle of a pit, ignoring fills already released to the bed.
+     * A fill dated before the last release was released with it; a fill on the release date
+     * itself was released only if it was recorded before the release (refills on the same day
+     * after emptying the pit start the new cycle).
+     */
+    private function cycle(Collection $fills, ?object $lastRelease): ?array
     {
         $cycle = null;
         foreach ($fills as $fill) {
-            if ($lastRelease !== null && $fill->service_date <= $lastRelease) {
+            if ($lastRelease !== null && ($fill->service_date < $lastRelease->released_on
+                || ($fill->service_date === $lastRelease->released_on && (string) $fill->created_at <= (string) $lastRelease->created_at))) {
                 continue;
             }
             $date = Carbon::parse($fill->service_date, 'Asia/Bangkok')->startOfDay();
@@ -72,7 +78,7 @@ class PondController extends Controller
     private function describe(object $pond, Collection $fills, Collection $batches): array
     {
         $today = $this->today();
-        $lastRelease = $batches->max('released_on');
+        $lastRelease = $batches->sortBy(fn ($batch) => [$batch->released_on, (string) $batch->created_at, $batch->id])->last();
         $cycle = $this->cycle($fills, $lastRelease);
         $readyOn = $cycle ? $cycle['start']->copy()->addDays(self::FERMENT_DAYS) : null;
         $daysLeft = $readyOn ? max(0, (int) $today->diffInDays($readyOn, false)) : null;

@@ -129,4 +129,24 @@ class SludgeDryingTest extends TestCase
         $this->postJson("/api/ponds/{$this->pond(12)}/release", ['released_on' => '2026-11-30', 'released_volume' => 1])->assertForbidden();
         $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-30', 'dried_weight' => 1])->assertForbidden();
     }
+    public function test_list_api_keeps_pond_id_and_adds_the_pit_name(): void
+    {
+        $this->pump('2026-11-20', $this->pond(7), 4);
+        $row = $this->getJson('/api/activities/septic-pumpings')->assertOk()->json('data.0');
+        $this->assertSame($this->pond(7), (int) $row['pond_id']);
+        $this->assertSame('บ่อ 7', $row['pond']);
+    }
+
+    public function test_a_refill_on_the_same_day_as_the_release_starts_a_new_cycle(): void
+    {
+        $this->pump('2026-11-01', $this->pond(8), 6);
+        $this->postJson("/api/ponds/{$this->pond(8)}/release", ['released_on' => '2026-12-01', 'released_volume' => 6])->assertCreated();
+        Carbon::setTestNow('2026-12-01 10:05:00');
+        $this->pump('2026-12-01', $this->pond(8), 2.5);
+
+        $pond = $this->pondStatus(8);
+        $this->assertSame('fermenting', $pond['status']);
+        $this->assertSame('2026-12-01', $pond['cycle_start']);
+        $this->assertEquals(2.5, $pond['volume']);
+    }
 }
