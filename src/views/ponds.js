@@ -9,6 +9,14 @@ import { esc, number, thaiDate } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
 import { pageHeading, primaryButton } from '../utils/layout.js';
 import { stopCode } from '../data.js';
+import { pondWaterColor, textOn, daysFermented, FERMENT_GRADIENT } from '../utils/pondColors.js';
+
+// Same day-graded water colour as the 3D view; empty pits keep the bare-concrete tile.
+const fermentDays = () => state.meta.ferment_days || 28;
+const waterStyle = pond => {
+  const color = pondWaterColor(pond, fermentDays());
+  return color ? ` style="background-color:${color};border-color:${color};color:${textOn(color)}"` : '';
+};
 
 export const POND_STATUS = {
   empty: { label: 'ว่าง', note: 'พร้อมรับสิ่งปฏิกูล' },
@@ -33,7 +41,7 @@ function pondTile(pond, selectedId) {
   const selected = pond.id === selectedId;
   return `
     <li class="pond-cell">
-      <button type="button" class="pond-tile pond-${esc(pond.status)}" data-action="select-pond" data-pond-id="${esc(String(pond.id))}"
+      <button type="button" class="pond-tile pond-${esc(pond.status)}"${waterStyle(pond)} data-action="select-pond" data-pond-id="${esc(String(pond.id))}"
         aria-pressed="${selected}" aria-label="${esc(pond.name)}: ${esc(statusOf(pond).label)}${pond.status === 'fermenting' ? ` เหลือ ${esc(String(pond.days_left))} วัน` : ''}">
         <span class="pond-tile-number">${esc(String(pond.number))}</span>
         <span class="pond-tile-state">${esc(dayText(pond))}</span>
@@ -66,7 +74,7 @@ export function pondDetail(pond) {
         <h3 class="text-lg font-bold text-ink">${esc(pond.name)}</h3>
         <p class="mt-0.5 text-xs text-muted">แถวที่ ${esc(String(pond.row))} · ตำแหน่งที่ ${esc(String(pond.position))}</p>
       </div>
-      <span class="pond-badge pond-${esc(pond.status)}">${esc(status.label)}</span>
+      <span class="pond-badge pond-${esc(pond.status)}"${waterStyle(pond)}>${esc(status.label)}${pond.status === 'fermenting' ? ` วันที่ ${number(daysFermented(pond, fermentDays()) + 1)}` : ''}</span>
     </div>
     ${pond.status === 'fermenting' ? `
       <div class="mt-4">
@@ -117,7 +125,7 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
         </div>
         <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-3 text-xs text-muted sm:px-5" aria-label="คำอธิบายสี">
           <li class="flex items-center gap-2"><span class="pond-swatch pond-empty" aria-hidden="true"></span>ว่าง</li>
-          <li class="flex items-center gap-2"><span class="pond-swatch pond-fermenting" aria-hidden="true"></span>กำลังหมัก</li>
+          <li class="flex items-center gap-2">กำลังหมัก<span class="text-[11px]">วันแรก</span><span class="pond-scale" style="background:${FERMENT_GRADIENT}" aria-hidden="true"></span><span class="text-[11px]">วันที่ 28</span></li>
           <li class="flex items-center gap-2"><span class="pond-swatch pond-ready" aria-hidden="true"></span>หมักครบ 28 วัน</li>
           <li class="flex items-center gap-2"><span class="pond-swatch pond-sand-swatch" aria-hidden="true"></span>ลานทรายตากตะกอน</li>
         </ul>

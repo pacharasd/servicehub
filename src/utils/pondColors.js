@@ -1,0 +1,69 @@
+/**
+ * src/utils/pondColors.js
+ * Water colour of a fermentation pit, graded by days fermented:
+ * fresh light green on day 0 → deep pit green mid-cycle → olive near day 28,
+ * and ochre once the 28 days are complete. Shared by the 3D scene and the 2D map.
+ */
+export const FERMENT_DAYS = 28;
+
+// [progress 0..1, colour]
+const STOPS = [
+  [0, '#8CC9A6'],
+  [0.55, '#1F5D4C'],
+  [1, '#56622F'],
+];
+export const READY_COLOR = '#7C6A33';
+export const EMPTY_COLOR = '#E4E7E2';
+
+const toRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const toHex = rgb => `#${rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+
+/** Days already fermented in the current cycle (0 on the first day). */
+export function daysFermented(pond, fermentDays = FERMENT_DAYS) {
+  if (!pond || pond.status === 'empty') return 0;
+  if (pond.status === 'ready') return fermentDays;
+  return Math.min(fermentDays, Math.max(0, fermentDays - Number(pond.days_left ?? fermentDays)));
+}
+
+/** Hex colour of a fermenting pit at a given progress (0 = just filled, 1 = day 28). */
+export function fermentColor(progress) {
+  const t = Math.min(1, Math.max(0, progress));
+  for (let i = 1; i < STOPS.length; i++) {
+    const [t1, c1] = STOPS[i];
+    const [t0, c0] = STOPS[i - 1];
+    if (t <= t1) {
+      const k = (t - t0) / (t1 - t0);
+      const a = toRgb(c0);
+      const b = toRgb(c1);
+      return toHex(a.map((v, j) => v + (b[j] - v) * k));
+    }
+  }
+  return STOPS[STOPS.length - 1][1];
+}
+
+/** Water colour for a pit, or null for an empty pit (no water drawn). */
+export function pondWaterColor(pond, fermentDays = FERMENT_DAYS) {
+  if (!pond || pond.status === 'empty') return null;
+  if (pond.status === 'ready') return READY_COLOR;
+  return fermentColor(daysFermented(pond, fermentDays) / fermentDays);
+}
+
+const luminance = hex => {
+  const [r, g, b] = toRgb(hex).map(v => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/** White or black text, whichever reads better on the water colour (WCAG contrast; >= 4.5:1 on every day of the scale). */
+export function textOn(hex) {
+  return contrast(hex, '#FFFFFF') >= contrast(hex, '#000000') ? '#FFFFFF' : '#000000';
+}
+
+/** CSS gradient of the fermenting scale, for the legend. */
+export const FERMENT_GRADIENT = `linear-gradient(90deg, ${STOPS.map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ')})`;

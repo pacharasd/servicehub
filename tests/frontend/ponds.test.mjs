@@ -65,3 +65,27 @@ test('3D view is full width: no side panel, detail card hidden until a pit is pi
   assert.equal(card.textContent.trim(), '');
   assert.equal(doc.querySelector('#pond-scene #pond-detail'), null);
 });
+
+test('water colour is graded by days fermented, readable on every day, ochre when done', async () => {
+  const { pondWaterColor, fermentColor, textOn, contrast, READY_COLOR } = await import('../../src/utils/pondColors.js');
+  const at = daysLeft => pondWaterColor({ status: 'fermenting', days_left: daysLeft }, 28);
+  assert.equal(pondWaterColor({ status: 'empty' }), null);
+  assert.equal(pondWaterColor({ status: 'ready', days_left: 0 }), READY_COLOR);
+  assert.equal(at(28), fermentColor(0));
+  assert.notEqual(at(28), at(14));
+  assert.notEqual(at(14), at(1));
+  for (let day = 0; day <= 28; day++) {
+    const color = fermentColor(day / 28);
+    assert.ok(contrast(color, textOn(color)) >= 4.5, `day ${day} ${color}`);
+  }
+  assert.ok(contrast(READY_COLOR, textOn(READY_COLOR)) >= 4.5);
+});
+
+test('fermenting tiles and badge carry the graded colour and the cycle day', () => {
+  const doc = new JSDOM(pondsPage({ ponds, meta: { ferment_days: 28 }, selected: 105 })).window.document;
+  const tile = doc.querySelector('[data-pond-id="105"]');
+  assert.match(tile.getAttribute('style'), /background-color:#[0-9A-F]{6}/);
+  assert.equal(doc.querySelector('[data-pond-id="101"]').getAttribute('style'), null);
+  assert.match(doc.querySelector('#pond-detail .pond-badge').textContent, /กำลังหมัก วันที่ 12/);
+  assert.ok(doc.querySelector('.pond-scale'));
+});

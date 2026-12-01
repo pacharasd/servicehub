@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pondWaterColor } from '../utils/pondColors.js';
 
 const PIT = 3.2;          // pit outer footprint (m, schematic)
 const WALL = 0.22;        // wall thickness
@@ -29,7 +30,6 @@ const COLORS = {
   sand: 0xd9c08c,
   pipe: 0x9aa3a6,
   valve: 0x5e676b,
-  water: { fermenting: 0x1f5d4c, ready: 0x7c6a33 },
   marker: '#0B4D45',
   markerSelected: '#A8873A',
   outline: 0xc9a54a,
@@ -105,7 +105,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdfe7e2);
-  scene.fog = new THREE.Fog(0xe9efeb, 70, 140);
+  scene.fog = new THREE.Fog(0xdfe7e2, 140, 320);
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 400);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -172,9 +172,15 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   sandTexture.repeat.set(2, 2);
   const sandMaterial = material({ map: sandTexture, roughness: 1 });
   const valveMaterial = material({ color: COLORS.valve, roughness: 0.4, metalness: 0.6 });
-  const waterMaterials = {
-    fermenting: material({ color: COLORS.water.fermenting, roughness: 0.18, metalness: 0.05 }),
-    ready: material({ color: COLORS.water.ready, roughness: 0.32, metalness: 0.02 }),
+  // One water material; each pit's colour (graded by days fermented) rides in vertex colours.
+  const waterMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.22, metalness: 0.04 });
+  const tintedWater = hex => {
+    const geometry = water.clone();
+    const color = new THREE.Color(hex);
+    const colors = new Float32Array(geometry.attributes.position.count * 3);
+    for (let i = 0; i < colors.length; i += 3) { colors[i] = color.r; colors[i + 1] = color.g; colors[i + 2] = color.b; }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geometry;
   };
   const sideWall = box(WALL, WALL_HEIGHT, PIT);
   const endWall = box(PIT - WALL * 2, WALL_HEIGHT, WALL);
@@ -220,7 +226,12 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     bake(capEnd, wallTopMaterial, place(x, WALL_HEIGHT + 0.03, z - half));
     bake(capEnd, wallTopMaterial, place(x, WALL_HEIGHT + 0.03, z + half));
     bake(floor, floorMaterial, place(x, 0.1, z), { cast: false });
-    if (waterMaterials[pond.status]) bake(water, waterMaterials[pond.status], place(x, WALL_HEIGHT * 0.72, z, { rotateX: -Math.PI / 2 }), { cast: false });
+    const waterColor = pondWaterColor(pond);
+    if (waterColor) {
+      const tinted = tintedWater(waterColor);
+      bake(tinted, waterMaterial, place(x, WALL_HEIGHT * 0.72, z, { rotateX: -Math.PI / 2 }), { cast: false });
+      tinted.dispose();
+    }
 
     // Sand drying bed on the outer side of each row, away from the shared header pipe.
     bake(sand, sandMaterial, place(x, 0.1, z + Math.sign(z - HEADER_Z) * (PIT / 2 + 0.35 + SAND_DEPTH / 2)), { cast: false });
