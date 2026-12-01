@@ -1,103 +1,54 @@
 /**
  * src/components/pondScene.js
- * 3D model of the 31 septic fermentation pits: two rows of concrete pits on a concrete
- * yard, a sand drying bed on the outer side of every pit (tinted wet and labelled with its
- * drying days while it holds released sludge), a shared header pipe between the rows,
- * and a numbered marker above every pit. Water colour follows the pit's status.
+ * The 31 septic fermentation pits drawn as a clean engineering site plan:
+ * an orthographic camera (every pit the same size on screen), three fixed views
+ * (oblique, top, front) with limited rotation, a flat concrete yard with bay
+ * seams, two labelled rows of pits with a shared header pipe between them, a sand
+ * drying bed on the outer side of every pit, and a status plate above each pit
+ * that reads without clicking (pit number + days left). Plates, row labels and drying-bed
+ * labels are HTML (CSS2DRenderer) so the text stays crisp at a fixed size at any zoom.
  *
- * Renders on demand (no idle loop), loads only on the pond map route, and frees every
- * GPU resource when disposed or when its container leaves the document.
+ * Water colour follows days fermented (utils/pondColors.js); a bed holding released
+ * sludge is tinted wet, and its pit plate carries a "ตาก N วัน" tag. Static geometry is baked
+ * into one merged mesh per material, the shadow map is drawn once, rendering happens
+ * on demand, and every GPU resource is freed on dispose or when the container leaves
+ * the document. The schematic has no real dimensions or orientation, so it draws no
+ * scale bar and no north arrow.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { pondWaterColor } from '../utils/pondColors.js';
 
-const PIT = 3.2;          // pit outer footprint (m, schematic)
-const WALL = 0.22;        // wall thickness
-const WALL_HEIGHT = 1.15; // wall height above the yard
+const PIT = 3.2;          // pit outer footprint (schematic units)
+const WALL = 0.24;        // wall thickness
+const WALL_HEIGHT = 1.1;  // wall height above the yard
+const RIM = 0.08;         // rim cap height
 const PITCH = 4.3;        // centre-to-centre spacing along a row
 const ROW_Z = { 1: -3.9, 2: 3.9 };
 const SAND_DEPTH = 2.1;
+const SAND_GAP = 0.35;
 const HEADER_Z = 0;
-const MARKER = 2.1;       // marker sprite size (world units)
+const LEFT_MARGIN = 7.5;  // room on the yard for the row labels
 
 const COLORS = {
-  grass: 0x7d9c68,
-  yard: 0xd6d8d2,
-  wall: 0xc9ccc6,
-  wallTop: 0xe1e3de,
-  floor: 0xaeb3ad,
+  background: 0xeef2ef,
+  ground: 0xe2e7e2,
+  yard: 0xd3d7d1,
+  seam: 0xbfc4be,
+  wall: 0xc8ccc6,
+  rim: 0xe9ebe7,
+  floor: 0xb2b7b1,
   sand: 0xd9c08c,
-  pipe: 0x9aa3a6,
-  valve: 0x5e676b,
-  marker: '#0B4D45',
-  markerSelected: '#A8873A',
-  outline: 0xc9a54a,
+  pipe: 0x8f989b,
+  valve: 0x55606a,
+  pump: 0x6c777b,
+  hover: 0xffffff,
+  selected: 0xc9a54a,
 };
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-function noiseTexture(base, spread, size = 128) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(size, size);
-  const c = new THREE.Color(base);
-  for (let i = 0; i < size * size; i++) {
-    const n = (Math.random() - 0.5) * spread;
-    image.data[i * 4] = Math.max(0, Math.min(255, c.r * 255 + n));
-    image.data[i * 4 + 1] = Math.max(0, Math.min(255, c.g * 255 + n));
-    image.data[i * 4 + 2] = Math.max(0, Math.min(255, c.b * 255 + n * 0.8));
-    image.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function markerTexture(label, fill) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  ctx.beginPath();
-  ctx.arc(64, 60, 50, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.stroke();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 ${label.length > 1 ? 50 : 58}px "IBM Plex Sans Thai", "Segoe UI", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 64, 64);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-function bedLabelTexture(text) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 96;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(10, 42, 37, 0.92)';
-  ctx.beginPath();
-  ctx.roundRect(6, 10, 244, 76, 14);
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 42px "IBM Plex Sans Thai", "Segoe UI", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 128, 50);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
 
 function pitPositions(ponds) {
   const positions = new Map();
@@ -109,42 +60,59 @@ function pitPositions(ponds) {
   return positions;
 }
 
+const plateLine = pond => pond.status === 'fermenting' ? `${pond.days_left} วัน` : pond.status === 'ready' ? 'ครบ' : 'ว่าง';
+
 export function createPondScene(container, ponds, { selected = null, onSelect = () => {}, tooltip = null, describe = pond => pond.name } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
   if (!renderer.getContext()) throw new Error('WebGL unavailable');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // The yard never moves: draw the shadow map once (and again on resize), not every frame.
+  // The yard never moves: draw the shadow map once, not every frame.
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping;
   renderer.domElement.classList.add('pond-canvas');
   container.prepend(renderer.domElement);
+  const labels = new CSS2DRenderer();
+  labels.domElement.className = 'pond-labels';
+  container.prepend(labels.domElement);
+  const label = (className, html, position) => {
+    const element = document.createElement('div');
+    element.className = className;
+    element.innerHTML = html;
+    const object = new CSS2DObject(element);
+    object.position.copy(position);
+    scene.add(object);
+    return { element, object };
+  };
+  const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xdfe7e2);
-  scene.fog = new THREE.Fog(0xdfe7e2, 140, 320);
+  scene.background = new THREE.Color(COLORS.background);
 
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 400);
+  // Orthographic: a pit at the far end is drawn exactly as large as one at the front.
+  const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 500);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.12;
-  controls.minDistance = 8;
-  controls.maxDistance = 110;
-  controls.maxPolarAngle = Math.PI * 0.46;
-  controls.screenSpacePanning = false;
+  controls.dampingFactor = 0.14;
+  controls.minZoom = 0.8;
+  controls.maxZoom = 7;
+  controls.minPolarAngle = 0.02;
+  controls.maxPolarAngle = THREE.MathUtils.degToRad(72);
+  controls.screenSpacePanning = true;
+  controls.zoomToCursor = true;
 
-  // Light: open sky plus a low afternoon sun that rakes across the pit walls.
-  scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x6f7a5c, 0.95));
-  const sun = new THREE.DirectionalLight(0xfff3df, 2.1);
-  sun.position.set(-26, 38, 22);
+  // Soft, even light: open sky plus a high sun; shadows present but never black.
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c2b8, 1.35));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  sun.position.set(-18, 40, 26);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1536, 1536);
-  Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 22, bottom: -22, near: 1, far: 120 });
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 20, bottom: -20, near: 1, far: 120 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
+  if ('intensity' in sun.shadow) sun.shadow.intensity = 0.55;
   scene.add(sun);
 
   const disposables = [];
@@ -154,52 +122,69 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
   const positions = pitPositions(ponds);
   const xs = [...positions.values()].map(p => p.x);
-  const halfWidth = Math.max(...xs.map(Math.abs)) + PIT;
+  const halfWidth = Math.max(...xs.map(Math.abs)) + PIT / 2;
+  const yardDepth = ROW_Z[2] - ROW_Z[1] + PIT + (SAND_GAP + SAND_DEPTH) * 2 + 2.4;
+  const yardLeft = -halfWidth - LEFT_MARGIN;
+  const yardRight = halfWidth + 1.6;
+  const yardCenterX = (yardLeft + yardRight) / 2;
+  const yardWidth = yardRight - yardLeft;
 
-  // Grass, then the concrete yard the pits stand on.
-  const grassTexture = track(noiseTexture(COLORS.grass, 26));
-  grassTexture.repeat.set(30, 30);
-  const grass = new THREE.Mesh(track(new THREE.PlaneGeometry(400, 400)), material({ map: grassTexture, roughness: 1 }));
-  grass.rotation.x = -Math.PI / 2;
-  grass.position.y = -0.06;
-  grass.receiveShadow = true;
-  scene.add(grass);
+  // Ground and yard: flat, quiet colours; no texture noise.
+  const ground = new THREE.Mesh(track(new THREE.PlaneGeometry(600, 600)), material({ color: COLORS.ground, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.08;
+  ground.receiveShadow = true;
+  scene.add(ground);
 
-  const yardTexture = track(noiseTexture(COLORS.yard, 14));
-  yardTexture.repeat.set(12, 4);
-  const yardDepth = ROW_Z[2] - ROW_Z[1] + PIT + (SAND_DEPTH + 0.35) * 2 + 3;
-  const yard = new THREE.Mesh(box(halfWidth * 2 + 4, 0.12, yardDepth), material({ map: yardTexture, roughness: 0.95 }));
-  yard.position.set(0, 0, (ROW_Z[1] + ROW_Z[2]) / 2);
+  const yard = new THREE.Mesh(box(yardWidth, 0.16, yardDepth), material({ color: COLORS.yard, roughness: 0.95 }));
+  yard.position.set(yardCenterX, 0, 0);
   yard.receiveShadow = true;
   scene.add(yard);
 
-  // Shared header pipe between the rows.
-  const pipeMaterial = material({ color: COLORS.pipe, roughness: 0.35, metalness: 0.55 });
-  const header = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.2, halfWidth * 2, 20)), pipeMaterial);
+  // Bay seams on the yard: one hairline between neighbouring pits, plus the yard edge.
+  const seamPoints = [];
+  const seamY = 0.085;
+  for (const row of [1, 2]) {
+    const rowXs = [...positions.entries()].filter(([id]) => ponds.find(p => p.id === id)?.row === row).map(([, v]) => v.x).sort((a, b) => a - b);
+    const zNear = ROW_Z[row] + Math.sign(ROW_Z[row] - HEADER_Z) * (PIT / 2 + SAND_GAP + SAND_DEPTH + 0.3);
+    const zFar = ROW_Z[row] - Math.sign(ROW_Z[row] - HEADER_Z) * (PIT / 2 + 0.3);
+    for (let i = 0; i <= rowXs.length; i++) {
+      const x = i === 0 ? rowXs[0] - PITCH / 2 : i === rowXs.length ? rowXs[rowXs.length - 1] + PITCH / 2 : (rowXs[i - 1] + rowXs[i]) / 2;
+      seamPoints.push(x, seamY, zNear, x, seamY, zFar);
+    }
+  }
+  const edge = [[yardLeft, -yardDepth / 2], [yardRight, -yardDepth / 2], [yardRight, yardDepth / 2], [yardLeft, yardDepth / 2]];
+  edge.forEach(([x1, z1], i) => { const [x2, z2] = edge[(i + 1) % edge.length]; seamPoints.push(x1, seamY, z1, x2, seamY, z2); });
+  const seamGeometry = track(new THREE.BufferGeometry());
+  seamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(seamPoints, 3));
+  scene.add(new THREE.LineSegments(seamGeometry, track(new THREE.LineBasicMaterial({ color: COLORS.seam }))));
+
+  // Shared header pipe between the rows, with the pump house in the middle.
+  const pipeMaterial = material({ color: COLORS.pipe, roughness: 0.4, metalness: 0.5 });
+  const header = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.2, halfWidth * 2 + 1.2, 20)), pipeMaterial);
   header.rotation.z = Math.PI / 2;
   header.position.set(0, 0.32, HEADER_Z);
   header.castShadow = true;
   scene.add(header);
-  const pump = new THREE.Mesh(box(1.4, 1.1, 1.2), material({ color: 0x6f797c, roughness: 0.5, metalness: 0.3 }));
+  const pump = new THREE.Mesh(box(1.5, 1.05, 1.3), material({ color: COLORS.pump, roughness: 0.55, metalness: 0.25 }));
   pump.position.set(0, 0.6, HEADER_Z);
   pump.castShadow = true;
   scene.add(pump);
 
-  const wallMaterial = material({ color: COLORS.wall, roughness: 0.9 });
-  const wallTopMaterial = material({ color: COLORS.wallTop, roughness: 0.8 });
+  // Shared materials and part geometries.
+  const wallMaterial = material({ color: COLORS.wall, roughness: 0.85 });
+  const rimMaterial = material({ color: COLORS.rim, roughness: 0.7 });
   const floorMaterial = material({ color: COLORS.floor, roughness: 1 });
-  const sandTexture = track(noiseTexture(COLORS.sand, 34));
-  sandTexture.repeat.set(2, 2);
-  // Sand beds share one material; a bed holding released sludge is tinted wet (dark) and
-  // lightens over its first two weeks of drying. The tint is a visual cue only: there is no
-  // fixed drying target, the label above the bed carries the actual day count.
-  const sandMaterial = material({ map: sandTexture, roughness: 1, vertexColors: true });
-  const WET = new THREE.Color(0.42, 0.32, 0.22);
-  const DRYING = new THREE.Color(0.82, 0.76, 0.68);
-  const bedTint = pond => {
-    if (pond.bed?.status !== 'drying') return new THREE.Color(1, 1, 1);
-    return WET.clone().lerp(DRYING, Math.min(1, Math.max(0, (pond.bed.drying_days || 0) / 14)));
-  };
+  const valveMaterial = material({ color: COLORS.valve, roughness: 0.45, metalness: 0.55 });
+  const waterMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.28, metalness: 0.05 });
+  // A bed holding released sludge is tinted wet and lightens over its first two weeks;
+  // the tint is only a cue, the flat label carries the real day count.
+  const sandMaterial = material({ color: COLORS.sand, roughness: 1, vertexColors: true });
+  const WET = new THREE.Color(0.5, 0.39, 0.27);
+  const DRYING = new THREE.Color(0.86, 0.8, 0.72);
+  const bedTint = pond => pond.bed?.status !== 'drying'
+    ? new THREE.Color(1, 1, 1)
+    : WET.clone().lerp(DRYING, Math.min(1, Math.max(0, (pond.bed.drying_days || 0) / 14)));
   const withColor = (geometry, color) => {
     const tinted = geometry.clone();
     const colors = new Float32Array(tinted.attributes.position.count * 3);
@@ -207,29 +192,27 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     tinted.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return tinted;
   };
-  const valveMaterial = material({ color: COLORS.valve, roughness: 0.4, metalness: 0.6 });
-  // One water material; each pit's colour (graded by days fermented) rides in vertex colours.
-  const waterMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.22, metalness: 0.04 });
-  const tintedWater = hex => withColor(water, new THREE.Color(hex));
+
   const sideWall = box(WALL, WALL_HEIGHT, PIT);
   const endWall = box(PIT - WALL * 2, WALL_HEIGHT, WALL);
-  const capSide = box(WALL + 0.06, 0.06, PIT + 0.06);
-  const capEnd = box(PIT - WALL * 2, 0.06, WALL + 0.06);
+  const rimSide = box(WALL + 0.08, RIM, PIT + 0.08);
+  const rimEnd = box(PIT - WALL * 2, RIM, WALL + 0.08);
   const floor = box(PIT - WALL * 2, 0.08, PIT - WALL * 2);
   const water = track(new THREE.PlaneGeometry(PIT - WALL * 2, PIT - WALL * 2));
-  const sand = box(PIT, 0.1, SAND_DEPTH);
-  const bedLabelGeometry = track(new THREE.PlaneGeometry(PIT - 0.3, (PIT - 0.3) * 96 / 256));
+  const sand = box(PIT - 0.2, 0.12, SAND_DEPTH);
   const branch = track(new THREE.CylinderGeometry(0.11, 0.11, 1, 14));
-  const valveBody = track(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 16));
-  const outlineGeometry = track(new THREE.EdgesGeometry(new THREE.BoxGeometry(PIT + 0.32, WALL_HEIGHT + 0.12, PIT + 0.32)));
-  const outlineMaterial = track(new THREE.LineBasicMaterial({ color: COLORS.outline }));
+  const valveBody = track(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 16));
+  const outlineGeometry = track(new THREE.EdgesGeometry(new THREE.BoxGeometry(PIT + 0.26, WALL_HEIGHT + RIM + 0.06, PIT + 0.26)));
+  const outlineHover = track(new THREE.LineBasicMaterial({ color: COLORS.hover }));
+  const outlineSelected = track(new THREE.LineBasicMaterial({ color: COLORS.selected }));
+  const pickBox = track(new THREE.BoxGeometry(PIT, WALL_HEIGHT + 0.5, PIT));
+  const pickMaterial = track(new THREE.MeshBasicMaterial({ visible: false }));
 
-  // Every pit is built from the same parts. Instead of ~14 meshes per pit (≈450 draw calls,
-  // doubled again for shadows), parts are baked into one merged geometry per material.
+  // Bake every pit's static parts into one geometry per material.
   const buckets = new Map();
-  const bake = (geometry, material, matrix, { cast = true } = {}) => {
-    const key = `${material.uuid}:${cast}`;
-    if (!buckets.has(key)) buckets.set(key, { material, cast, parts: [] });
+  const bake = (geometry, bucketMaterial, matrix, { cast = true } = {}) => {
+    const key = `${bucketMaterial.uuid}:${cast}`;
+    if (!buckets.has(key)) buckets.set(key, { material: bucketMaterial, cast, parts: [] });
     buckets.get(key).parts.push(geometry.clone().applyMatrix4(matrix));
   };
   const place = (x, y, z, { rotateX = 0, scaleY = 1 } = {}) => new THREE.Matrix4().compose(
@@ -238,79 +221,61 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     new THREE.Vector3(1, scaleY, 1),
   );
 
-  const pickBox = track(new THREE.BoxGeometry(PIT, WALL_HEIGHT + 0.4, PIT));
-  const pickMaterial = track(new THREE.MeshBasicMaterial({ visible: false }));
   const pickables = [];
   const pits = new Map();
   for (const pond of ponds) {
-    const at = positions.get(pond.id);
+    const { x, z } = positions.get(pond.id);
     const half = PIT / 2 - WALL / 2;
-    const { x, z } = at;
+    const outward = Math.sign(z - HEADER_Z);
 
-    bake(sideWall, wallMaterial, place(x - half, WALL_HEIGHT / 2, z));
-    bake(sideWall, wallMaterial, place(x + half, WALL_HEIGHT / 2, z));
-    bake(endWall, wallMaterial, place(x, WALL_HEIGHT / 2, z - half));
-    bake(endWall, wallMaterial, place(x, WALL_HEIGHT / 2, z + half));
-    bake(capSide, wallTopMaterial, place(x - half, WALL_HEIGHT + 0.03, z));
-    bake(capSide, wallTopMaterial, place(x + half, WALL_HEIGHT + 0.03, z));
-    bake(capEnd, wallTopMaterial, place(x, WALL_HEIGHT + 0.03, z - half));
-    bake(capEnd, wallTopMaterial, place(x, WALL_HEIGHT + 0.03, z + half));
-    bake(floor, floorMaterial, place(x, 0.1, z), { cast: false });
+    bake(sideWall, wallMaterial, place(x - half, WALL_HEIGHT / 2 + 0.08, z));
+    bake(sideWall, wallMaterial, place(x + half, WALL_HEIGHT / 2 + 0.08, z));
+    bake(endWall, wallMaterial, place(x, WALL_HEIGHT / 2 + 0.08, z - half));
+    bake(endWall, wallMaterial, place(x, WALL_HEIGHT / 2 + 0.08, z + half));
+    bake(rimSide, rimMaterial, place(x - half, WALL_HEIGHT + 0.08 + RIM / 2, z));
+    bake(rimSide, rimMaterial, place(x + half, WALL_HEIGHT + 0.08 + RIM / 2, z));
+    bake(rimEnd, rimMaterial, place(x, WALL_HEIGHT + 0.08 + RIM / 2, z - half));
+    bake(rimEnd, rimMaterial, place(x, WALL_HEIGHT + 0.08 + RIM / 2, z + half));
+    bake(floor, floorMaterial, place(x, 0.12, z), { cast: false });
     const waterColor = pondWaterColor(pond);
     if (waterColor) {
-      const tinted = tintedWater(waterColor);
-      bake(tinted, waterMaterial, place(x, WALL_HEIGHT * 0.72, z, { rotateX: -Math.PI / 2 }), { cast: false });
+      const tinted = withColor(water, new THREE.Color(waterColor));
+      bake(tinted, waterMaterial, place(x, WALL_HEIGHT * 0.74, z, { rotateX: -Math.PI / 2 }), { cast: false });
       tinted.dispose();
     }
 
-    // Sand drying bed on the outer side of each row, away from the shared header pipe.
-    const bedZ = z + Math.sign(z - HEADER_Z) * (PIT / 2 + 0.35 + SAND_DEPTH / 2);
+    // Sand drying bed on the outer side of the row, away from the header pipe.
+    const bedZ = z + outward * (PIT / 2 + SAND_GAP + SAND_DEPTH / 2);
     const tintedSand = withColor(sand, bedTint(pond));
-    bake(tintedSand, sandMaterial, place(x, 0.1, bedZ), { cast: false });
+    bake(tintedSand, sandMaterial, place(x, 0.12, bedZ), { cast: false });
     tintedSand.dispose();
-    if (pond.bed?.status === 'drying') {
-      // Lies flat on the sand so it never hides behind a pit or its number marker.
-      const label = new THREE.Mesh(bedLabelGeometry, track(new THREE.MeshBasicMaterial({ map: track(bedLabelTexture(`ตาก ${pond.bed.drying_days} วัน`)), transparent: true, depthWrite: false })));
-      label.rotation.x = -Math.PI / 2;
-      label.position.set(x, 0.17, bedZ);
-      label.renderOrder = 9;
-      scene.add(label);
-    }
 
-    // Branch pipe from the pit's header side to the shared header, with a valve on the rim.
-    const towardHeader = Math.sign(HEADER_Z - z);
-    const edge = towardHeader * (PIT / 2);
+    // Branch pipe to the header with a valve on the rim.
+    const towardHeader = -outward;
+    const edgeZ = towardHeader * (PIT / 2);
     const length = Math.abs(HEADER_Z - z) - PIT / 2;
-    bake(branch, pipeMaterial, place(x, 0.32, z + edge + towardHeader * length / 2, { rotateX: Math.PI / 2, scaleY: length }));
-    bake(valveBody, valveMaterial, place(x, WALL_HEIGHT + 0.24, z + edge - towardHeader * 0.1));
+    bake(branch, pipeMaterial, place(x, 0.32, z + edgeZ + towardHeader * length / 2, { rotateX: Math.PI / 2, scaleY: length }));
+    bake(valveBody, valveMaterial, place(x, WALL_HEIGHT + 0.08 + RIM + 0.17, z + edgeZ - towardHeader * 0.12));
 
-    // One invisible box per pit is all the pointer ever tests against.
     const hit = new THREE.Mesh(pickBox, pickMaterial);
-    hit.position.set(x, (WALL_HEIGHT + 0.4) / 2, z);
+    hit.position.set(x, (WALL_HEIGHT + 0.5) / 2, z);
     hit.userData.pondId = pond.id;
     scene.add(hit);
     pickables.push(hit);
 
-    const outline = new THREE.LineSegments(outlineGeometry, outlineMaterial);
-    outline.position.set(x, WALL_HEIGHT / 2, z);
+    const outline = new THREE.LineSegments(outlineGeometry, outlineHover);
+    outline.position.set(x, (WALL_HEIGHT + RIM) / 2 + 0.08, z);
     outline.visible = false;
     scene.add(outline);
 
-    // Both marker faces are drawn up front so selecting a pit never paints a canvas.
-    const textures = {
-      idle: track(markerTexture(String(pond.number), COLORS.marker)),
-      selected: track(markerTexture(String(pond.number), COLORS.markerSelected)),
-    };
-    const markerMaterial = track(new THREE.SpriteMaterial({ map: textures.idle, depthTest: false }));
-    const marker = new THREE.Sprite(markerMaterial);
-    marker.position.set(x, WALL_HEIGHT + 1.9, z);
-    marker.scale.set(MARKER, MARKER, 1);
-    marker.renderOrder = 10;
-    marker.userData.pondId = pond.id;
-    scene.add(marker);
-    pickables.push(marker);
+    const plate = label(`pond-plate pond-plate-${escapeHtml(pond.status)}`, `<b>${escapeHtml(pond.number)}</b><span>${escapeHtml(plateLine(pond))}</span>${pond.bed?.status === 'drying' ? `<i>ตาก ${escapeHtml(pond.bed.drying_days)} วัน</i>` : ''}`, new THREE.Vector3(x, WALL_HEIGHT + 0.3, z - PIT * 0.46)); // on the back rim, so the water stays visible
+    plate.object.center.set(0.5, 1); // the plate sits on top of the pit, pointer down
+    plate.element.dataset.pondId = String(pond.id);
+    plate.element.addEventListener('pointerenter', event => setHover(pond.id, event));
+    plate.element.addEventListener('pointerleave', () => setHover(null));
+    plate.element.addEventListener('click', () => { api.select(pond.id, { focus: true }); onSelect(pond.id); });
 
-    pits.set(pond.id, { pond, outline, marker, markerMaterial, textures, at });
+    pits.set(pond.id, { pond, outline, plate });
   }
 
   for (const { material: bucketMaterial, cast, parts } of buckets.values()) {
@@ -323,26 +288,61 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     scene.add(mesh);
   }
 
-  // ----- Camera framing ------------------------------------------------------------
-  const center = new THREE.Vector3(0, 0, (ROW_Z[1] + ROW_Z[2]) / 2);
-  const fitDistance = () => {
-    const vFov = THREE.MathUtils.degToRad(camera.fov);
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-    return Math.max((halfWidth + 2.5) / Math.tan(hFov / 2), (yardDepth / 2 + 2) / Math.tan(vFov / 2)) * 0.93;
+  // Row labels on the yard's left margin.
+  for (const row of [1, 2]) {
+    const rowPonds = ponds.filter(pond => pond.row === row).sort((a, b) => a.position - b.position);
+    if (!rowPonds.length) continue;
+    const text = `แถวที่ ${row} · บ่อ ${rowPonds[0].number}–${rowPonds[rowPonds.length - 1].number}`;
+    label('pond-row-label', escapeHtml(text), new THREE.Vector3(yardLeft + LEFT_MARGIN / 2 + 0.2, 0.2, ROW_Z[row]));
+  }
+
+  // ----- Views ----------------------------------------------------------------------
+  const center = new THREE.Vector3(yardCenterX, 0, 0);
+  const yardCorners = [];
+  for (const x of [yardLeft, yardRight]) for (const y of [0, WALL_HEIGHT + 2.4]) for (const zz of [-yardDepth / 2, yardDepth / 2]) yardCorners.push(new THREE.Vector3(x, y, zz));
+  const DIRECTIONS = {
+    oblique: new THREE.Vector3(0, 1, 0.78).normalize(),
+    top: new THREE.Vector3(0, 1, 0.0001).normalize(),
+    front: new THREE.Vector3(0, 0.62, 1).normalize(),
+    portrait: new THREE.Vector3(0.75, 1, 0).normalize(),
   };
-  // Portrait screens look down the long axis instead, so the two rows run top to bottom.
-  const portraitDistance = () => (halfWidth + 3) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.92;
-  const views = {
-    home: () => camera.aspect < 0.9
-      ? { target: center.clone(), position: center.clone().add(new THREE.Vector3(0.42, 1, 0).normalize().multiplyScalar(portraitDistance())) }
-      : { target: center.clone(), position: center.clone().add(new THREE.Vector3(0, 0.82, 0.8).normalize().multiplyScalar(fitDistance())) },
-    top: () => ({ target: center.clone(), position: center.clone().add(new THREE.Vector3(0, 1, 0.02).normalize().multiplyScalar(fitDistance() * 1.05)) }),
-    pit: id => {
-      const at = pits.get(id)?.at;
-      if (!at) return null;
-      const target = at.clone().setY(0.6);
-      return { target, position: target.clone().add(new THREE.Vector3(5, 9.5, 12)) };
-    },
+  let viewName = 'oblique';
+  let aspect = 1;
+  let halfHeight = 10;
+
+  /** Frustum half-height that fits the whole yard for a camera looking along `dir`. */
+  const fitHalfHeight = dir => {
+    const probe = camera.clone();
+    probe.position.copy(center).addScaledVector(dir, 150);
+    probe.lookAt(center);
+    probe.updateMatrixWorld();
+    const inverse = probe.matrixWorldInverse;
+    let maxX = 0;
+    let maxY = 0;
+    for (const corner of yardCorners) {
+      const p = corner.clone().applyMatrix4(inverse);
+      maxX = Math.max(maxX, Math.abs(p.x));
+      maxY = Math.max(maxY, Math.abs(p.y));
+    }
+    return Math.max(maxY, maxX / aspect) * 1.04;
+  };
+  const applyFrustum = () => {
+    camera.left = -halfHeight * aspect;
+    camera.right = halfHeight * aspect;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    camera.updateProjectionMatrix();
+  };
+  const viewFor = name => {
+    const resolved = name === 'oblique' && aspect < 0.9 ? 'portrait' : name;
+    const dir = DIRECTIONS[resolved];
+    return { name, dir, target: center.clone(), position: center.clone().addScaledVector(dir, 150), halfHeight: fitHalfHeight(dir), zoom: 1 };
+  };
+  // Rotation stays within ±35° of the chosen view, so the plan never ends up upside down.
+  const limitRotation = dir => {
+    const azimuth = Math.atan2(dir.x, dir.z);
+    controls.minAzimuthAngle = azimuth - THREE.MathUtils.degToRad(35);
+    controls.maxAzimuthAngle = azimuth + THREE.MathUtils.degToRad(35);
   };
 
   // ----- On-demand render loop ---------------------------------------------------
@@ -362,10 +362,14 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
       const k = easeOutExpo(t);
       camera.position.lerpVectors(tween.fromPosition, tween.toPosition, k);
       controls.target.lerpVectors(tween.fromTarget, tween.toTarget, k);
+      camera.zoom = THREE.MathUtils.lerp(tween.fromZoom, tween.toZoom, k);
+      halfHeight = THREE.MathUtils.lerp(tween.fromHalf, tween.toHalf, k);
+      applyFrustum();
       if (t >= 1) tween = null;
     }
     const moving = controls.update();
     renderer.render(scene, camera);
+    labels.render(scene, camera);
     if (tween || moving || now < keepAliveUntil) frame = requestAnimationFrame(tick);
   };
   const requestRender = (keepAlive = 0) => {
@@ -373,30 +377,55 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     if (!frame && !disposed) frame = requestAnimationFrame(tick);
   };
 
-  const flyTo = (view, duration = 650) => {
+  const flyTo = (view, duration = 600) => {
     if (!view) return;
+    viewName = view.name ?? viewName;
+    if (view.dir) limitRotation(view.dir);
     if (prefersReducedMotion() || duration === 0) {
       camera.position.copy(view.position);
       controls.target.copy(view.target);
+      camera.zoom = view.zoom;
+      halfHeight = view.halfHeight;
+      applyFrustum();
       tween = null;
     } else {
-      tween = { start: performance.now(), duration, fromPosition: camera.position.clone(), toPosition: view.position, fromTarget: controls.target.clone(), toTarget: view.target };
+      tween = {
+        start: performance.now(), duration,
+        fromPosition: camera.position.clone(), toPosition: view.position,
+        fromTarget: controls.target.clone(), toTarget: view.target,
+        fromZoom: camera.zoom, toZoom: view.zoom,
+        fromHalf: halfHeight, toHalf: view.halfHeight,
+      };
     }
     requestRender(300);
+  };
+
+  /** Zoom in on one pit, keeping the current viewing direction. */
+  const pitView = id => {
+    const pit = pits.get(id);
+    if (!pit) return null;
+    const { x, z } = positions.get(id);
+    const target = new THREE.Vector3(x, 0.6, z);
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    return { target, position: target.clone().addScaledVector(dir, 150), halfHeight, zoom: Math.min(controls.maxZoom, 3.2) };
   };
 
   const resize = () => {
     const width = container.clientWidth || 1;
     const height = container.clientHeight || 1;
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    labels.setSize(width, height);
+    aspect = width / height;
     // Until the visitor moves the camera, keep the yard framed to the panel's current size.
-    if (!userMoved && selectedId === null && views) {
-      const home = views.home();
-      camera.position.copy(home.position);
-      controls.target.copy(home.target);
+    if (!userMoved && selectedId === null) {
+      const view = viewFor(viewName);
+      camera.position.copy(view.position);
+      controls.target.copy(view.target);
+      camera.zoom = 1;
+      halfHeight = view.halfHeight;
+      limitRotation(view.dir);
     }
+    applyFrustum();
     requestRender();
   };
 
@@ -405,17 +434,25 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const pointer = new THREE.Vector2();
   let hoveredId = null;
   let downAt = null;
+  let selectedId = null;
   const pick = event => {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     return raycaster.intersectObjects(pickables, false)[0]?.object.userData.pondId ?? null;
   };
+  const paintOutline = id => {
+    const pit = pits.get(id);
+    if (!pit) return;
+    pit.outline.visible = id === selectedId || id === hoveredId;
+    pit.outline.material = id === selectedId ? outlineSelected : outlineHover;
+  };
   const setHover = (id, event) => {
     if (id !== hoveredId) {
-      if (hoveredId !== null) pits.get(hoveredId)?.marker.scale.set(MARKER, MARKER, 1);
+      const previous = hoveredId;
       hoveredId = id;
-      if (id !== null) pits.get(id)?.marker.scale.set(MARKER * 1.25, MARKER * 1.25, 1);
+      if (previous !== null) { paintOutline(previous); pits.get(previous)?.plate.element.classList.remove('is-hover'); }
+      if (id !== null) { paintOutline(id); pits.get(id)?.plate.element.classList.add('is-hover'); }
       renderer.domElement.style.cursor = id === null ? 'grab' : 'pointer';
       requestRender();
     }
@@ -461,28 +498,26 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   detachWatcher.observe(document.body, { childList: true, subtree: true });
 
   // ----- Public API ----------------------------------------------------------------
-  let selectedId = null;
   const api = {
     select(id, { focus = false } = {}) {
       if (tooltip) tooltip.hidden = true;
-      if (selectedId !== null) {
-        const previous = pits.get(selectedId);
-        if (previous) {
-          previous.outline.visible = false;
-          previous.markerMaterial.map = previous.textures.idle;
-        }
-      }
+      const previous = selectedId;
       selectedId = pits.has(id) ? id : null;
+      if (previous !== null) {
+        pits.get(previous)?.plate.element.classList.remove('is-selected');
+        paintOutline(previous);
+      }
       const current = pits.get(selectedId);
       if (current) {
-        current.outline.visible = true;
-        current.markerMaterial.map = current.textures.selected;
-        if (focus) flyTo(views.pit(selectedId));
+        current.plate.element.classList.add('is-selected');
+        paintOutline(selectedId);
+        if (focus) { userMoved = true; flyTo(pitView(selectedId)); }
       }
       requestRender();
     },
-    resetView() { userMoved = false; flyTo(views.home()); },
-    topView() { flyTo(views.top()); },
+    resetView() { userMoved = false; flyTo(viewFor('oblique')); },
+    topView() { userMoved = false; flyTo(viewFor('top')); },
+    frontView() { userMoved = false; flyTo(viewFor('front')); },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pickables: pickables.length }; },
     dispose,
   };
@@ -503,10 +538,11 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     renderer.dispose();
     renderer.forceContextLoss?.();
     renderer.domElement.remove();
+    labels.domElement.remove();
   }
 
   resize();
-  flyTo(views.home(), 0);
+  flyTo(viewFor('oblique'), 0);
   if (selected !== null) api.select(selected);
   requestRender();
   return api;

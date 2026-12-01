@@ -186,11 +186,14 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
           <div>
             <h2 id="pond-3d-title" class="text-base font-bold text-ink">ภาพจำลองบ่อหมัก 3 มิติ</h2>
-            <p class="mt-0.5 text-xs text-muted">ลากเพื่อหมุนมุมมอง เลื่อนเพื่อซูม คลิกที่บ่อเพื่อดูรายละเอียด</p>
+            <p class="mt-0.5 text-xs text-muted">ผังจำลอง ไม่ตามมาตราส่วน · ลากเพื่อเอียง เลื่อนเพื่อซูม คลิกบ่อเพื่อดูรายละเอียด</p>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" data-action="pond-view-reset" class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-sm text-ink hover:bg-canvas">${icon('grid', 15)}มุมมองเริ่มต้น</button>
-            <button type="button" data-action="pond-view-top" class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-sm text-ink hover:bg-canvas">${icon('layers', 15)}มุมบน</button>
+            <div class="pond-views" role="group" aria-label="มุมมองภาพ">
+              <button type="button" data-action="pond-view-reset" aria-pressed="true">มุมเฉียง</button>
+              <button type="button" data-action="pond-view-top" aria-pressed="false">มุมบน</button>
+              <button type="button" data-action="pond-view-front" aria-pressed="false">มุมหน้า</button>
+            </div>
           </div>
         </div>
         <div class="pond-stage">
@@ -300,8 +303,11 @@ export function bindPondsPage(root = document) {
       if (submit) submit.disabled = false;
     }
   });
-  root.querySelector('[data-action="pond-view-reset"]')?.addEventListener('click', () => scene?.resetView());
-  root.querySelector('[data-action="pond-view-top"]')?.addEventListener('click', () => scene?.topView());
+  const views = { 'pond-view-reset': 'resetView', 'pond-view-top': 'topView', 'pond-view-front': 'frontView' };
+  root.querySelectorAll('.pond-views [data-action]').forEach(button => button.addEventListener('click', () => {
+    scene?.[views[button.dataset.action]]?.();
+    root.querySelectorAll('.pond-views [data-action]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+  }));
 
   const container = root.querySelector('#pond-scene');
   if (!container) return;

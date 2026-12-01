@@ -398,3 +398,38 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
 .pond-action-toggle { display: flex; min-height: 44px; align-items: center; justify-content: center; border: 1px solid var(--color-primary); border-radius: 6px; padding: 0 14px; color: var(--color-primary); font-size: var(--type-body-size); font-weight: 700; cursor: pointer; }
 .pond-action-toggle:hover { background: #EEF2EF; }
 .pond-action[open] > .pond-action-toggle { background: #EEF2EF; }
+
+/* View switcher for the pit plan: one segmented control, the active view filled. */
+.pond-views { display: inline-flex; border: 1px solid var(--color-line); border-radius: 6px; overflow: hidden; background: #FFFFFF; }
+.pond-views > button { min-height: 44px; padding: 0 14px; font-size: var(--type-body-size); color: var(--color-ink); border-left: 1px solid var(--color-line); }
+.pond-views > button:first-child { border-left: 0; }
+.pond-views > button:hover { background: #EEF2EF; }
+.pond-views > button[aria-pressed="true"] { background: var(--color-primary); color: #FFFFFF; font-weight: 700; }
+.pond-stage .pond-scene { background: #EEF2EF; }
+
+/* Pit plan labels (CSS2DRenderer layer over the canvas): crisp at any zoom. */
+.pond-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pond-plate { pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: center; min-width: 40px; padding: 3px 6px 4px; border: 1.5px solid #FFFFFF; border-radius: 5px; background: var(--color-primary); color: #FFFFFF; line-height: 1.1; text-align: center; box-shadow: 0 2px 6px rgb(10 42 37 / .25); user-select: none; transition: transform 120ms ease, background-color 120ms ease; }
+.pond-plate::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 8px; height: 8px; margin-left: -4px; background: inherit; border-right: 1.5px solid #FFFFFF; border-bottom: 1.5px solid #FFFFFF; transform: rotate(45deg); }
+.pond-plate b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pond-plate span { font-size: 11px; font-weight: 700; white-space: nowrap; opacity: .92; }
+.pond-plate-empty { background: #55645F; }
+.pond-plate-ready { background: #5A3A1A; }
+.pond-plate.is-hover { transform: translateY(-2px); }
+.pond-plate.is-selected { background: #A8873A; color: #1B2B27; border-color: #FFFFFF; }
+.pond-plate.is-selected span { opacity: 1; }
+.pond-row-label { padding: 2px 8px; border-radius: 4px; background: rgb(255 255 255 / .82); color: var(--color-ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pond-bed-chip { padding: 1px 6px; border-radius: 3px; background: rgb(10 42 37 / .9); color: #FFFFFF; font-size: 10px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+/* The plan is a long strip: give the view a matching shape instead of empty bands. */
+.pond-stage .pond-scene { height: auto; aspect-ratio: 21 / 8; min-height: 300px; max-height: 70vh; }
+@media (prefers-reduced-motion: reduce) { .pond-plate { transition: none; } }
+@media (max-width: 639px) { .pond-stage .pond-scene { aspect-ratio: auto; height: 560px; } .pond-plate b { font-size: 13px; } .pond-plate span { font-size: 10px; } }
+.pond-plate i { display: block; margin-top: 2px; padding: 0 4px; border-radius: 3px; background: #D9C08C; color: #3A2A12; font-size: 10px; font-style: normal; font-weight: 700; white-space: nowrap; }
+/* Phones: 31 plates in a tall column only fit as numbers; the card and the 2D map carry the rest. */
+@media (max-width: 639px) {
+  .pond-plate { min-width: 24px; padding: 1px 4px; border-width: 1px; }
+  .pond-plate b { font-size: 12px; }
+  .pond-plate span, .pond-plate i, .pond-row-label { display: none; }
+  .pond-plate::after { display: none; }
+}
+@media (max-width: 1023px) { section[aria-label="สรุปสถานะบ่อ"] > :last-child:nth-child(odd) { grid-column: span 2; } }
