@@ -79,14 +79,78 @@ const concreteCanvas = () => paintCanvas(256, (ctx, size) => speckle(ctx, size, 
 
 const sandCanvas = () => paintCanvas(256, (ctx, size) => {
   speckle(ctx, size, {
-    base: '#f6efe2', seed: 21, density: 0.55,
-    blotches: [['rgba(150,112,60,0.12)', 16, 30], ['rgba(255,252,240,0.25)', 10, 26]],
-    dots: ['rgba(120,86,40,0.30)', 'rgba(255,255,255,0.6)', 'rgba(160,120,70,0.22)', 'rgba(90,64,30,0.18)'],
+    base: '#f7ecd6', seed: 21, density: 0.5,
+    blotches: [['rgba(160,118,62,0.14)', 18, 26], ['rgba(255,250,236,0.3)', 12, 22]],
+    dots: ['rgba(130,92,44,0.28)', 'rgba(255,255,255,0.55)', 'rgba(170,128,76,0.2)'],
   });
-  // Faint rake lines across the bed.
-  ctx.strokeStyle = 'rgba(120,90,50,0.10)';
-  ctx.lineWidth = 2;
-  for (let y = 8; y < size; y += 16) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke(); }
+  // Shovel and rake marks: short wavy furrows, each with a light ridge beside it.
+  const rand = seeded(77);
+  for (let i = 0; i < 26; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const length = 30 + rand() * 50;
+    const angle = (rand() - 0.5) * 0.8;
+    const amp = 2 + rand() * 3;
+    for (const [color, offset] of [['rgba(120,84,40,0.22)', 0], ['rgba(255,248,230,0.35)', 2.5]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let t = 0; t <= length; t += 3) {
+        const wave = Math.sin(t / 6) * amp + offset;
+        const px = x + Math.cos(angle) * t - Math.sin(angle) * wave;
+        const py = y + Math.sin(angle) * t + Math.cos(angle) * wave;
+        if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+  }
+});
+
+const hedgeCanvas = () => paintCanvas(128, (ctx, size) => speckle(ctx, size, {
+  base: '#3f6a34', seed: 5, density: 0.9,
+  blotches: [['rgba(20,45,18,0.45)', 14, 14], ['rgba(120,160,80,0.35)', 12, 10]],
+  dots: ['#2f5527', '#4d7c3f', '#5f8f4a', '#28481f', '#6e9a55'],
+}));
+
+/** Dark edges inside a pit (transparent centre) so the pit reads as deep from above. */
+const depthCanvas = () => paintCanvas(128, (ctx, size) => {
+  const image = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const edge = Math.min(x, y, size - 1 - x, size - 1 - y) / size;
+      const alpha = Math.pow(Math.max(0, 1 - edge / 0.24), 1.7) * 0.7;
+      const i = (y * size + x) * 4;
+      image.data[i] = 22; image.data[i + 1] = 17; image.data[i + 2] = 10;
+      image.data[i + 3] = alpha * 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+});
+
+/** Ripples and foam where the inflow spout pours into the liquid. */
+const splashCanvas = () => paintCanvas(128, (ctx, size) => {
+  const c = size / 2;
+  const foam = ctx.createRadialGradient(c, c, 0, c, c, size * 0.2);
+  foam.addColorStop(0, 'rgba(255,255,255,0.75)');
+  foam.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = foam;
+  ctx.fillRect(0, 0, size, size);
+  for (let ring = 1; ring <= 5; ring++) {
+    ctx.strokeStyle = `rgba(255,255,255,${0.6 - ring * 0.08})`;
+    ctx.lineWidth = 2.2 - ring * 0.25;
+    ctx.beginPath();
+    ctx.ellipse(c, c, ring * size * 0.09, ring * size * 0.08, 0.3, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const rand = seeded(9);
+  for (let i = 0; i < 40; i++) {
+    const a = rand() * Math.PI * 2;
+    const d = rand() * size * 0.3;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, 0.6 + rand() * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
 });
 
 const grassCanvas = () => paintCanvas(256, (ctx, size) => speckle(ctx, size, {
@@ -127,7 +191,7 @@ const rippleCanvas = () => paintCanvas(128, (ctx, size) => {
 });
 
 const PIT = 3.7;          // pit outer footprint (schematic units)
-const WALL = 0.26;        // wall thickness
+const WALL = 0.34;        // wall thickness
 const WALL_HEIGHT = 1.1;  // wall height above the yard
 const RIM = 0.08;         // rim cap height
 const PITCH = 4.3;        // centre-to-centre spacing along a row
@@ -137,18 +201,20 @@ const SAND_DEPTH = 2.4;
 const SAND_GAP = 0.35;
 const HEADER_Z = 0;
 const LEFT_MARGIN = 4.6;  // room on the yard for the row labels
+const LAWN = 2.8;         // lawn shown around the yard (hedges sit on it)
+const LIQUID_Y = WALL_HEIGHT * 0.5; // liquid sits low: the pits read as deep
 
 const COLORS = {
   background: 0xe4eadf,
   ground: 0xffffff,     // grass texture carries the colour
-  yard: 0xc9cbc4,
+  yard: 0xdcddd7,
   seam: 0xa9aca5,
-  wall: 0xc2c4bd,
-  rim: 0xe4e4de,
+  wall: 0xdedfd8,
+  rim: 0xf0f0eb,
   lining: 0x8f8a7c,     // weathered, stained inside of the pit walls
   waterline: 0x5d5546,
   floor: 0x8e8a7f,
-  sand: 0xd8bf8a,
+  sand: 0xdcb47c,
   kerb: 0xd2d3cc,
   pipe: 0x7f8b90,
   valve: 0x3f4950,
@@ -158,6 +224,8 @@ const COLORS = {
   pumpRoof: 0x2f5d52,
   door: 0x4a5a5e,
   trunk: 0x6b5236,
+  road: 0xd3d4ce,
+  headerWheel: 0x8b969b,
   hover: 0xffffff,
   selected: 0xc9a54a,
 };
@@ -261,6 +329,10 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const sandMap = texture(sandCanvas());
   const sludgeMap = texture(sludgeCanvas());
   const rippleMap = texture(rippleCanvas(), { repeat: 2, color: false });
+  const hedgeMap = texture(hedgeCanvas());
+  const overlay = map => material({ map, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
+  const depthMaterial = overlay(texture(depthCanvas()));
+  const splashMaterial = overlay(texture(splashCanvas()));
 
   const positions = pitPositions(ponds);
   const xs = [...positions.values()].map(p => p.x);
@@ -280,6 +352,12 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
   const yard = new THREE.Mesh(box(yardWidth, 0.16, yardDepth), material({ color: COLORS.yard, roughness: 0.95, map: texture(concrete, { repeat: [yardWidth / 6, yardDepth / 6] }) }));
   yard.position.set(yardCenterX, 0, 0);
+  const ROAD_W = 5;
+  const roadLength = 40;
+  const road = new THREE.Mesh(box(roadLength, 0.14, ROAD_W), material({ color: COLORS.road, roughness: 0.95, map: texture(concrete, { repeat: [roadLength / 6, 1] }) }));
+  road.position.set(yardLeft - roadLength / 2 + 0.01, -0.01, 0);
+  road.receiveShadow = true;
+  scene.add(road);
   yard.receiveShadow = true;
   scene.add(yard);
 
@@ -341,6 +419,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   // the tint is only a cue, the flat label carries the real day count.
   const sandMaterial = material({ color: COLORS.sand, roughness: 1, vertexColors: true, map: sandMap });
   const trunkMaterial = material({ color: COLORS.trunk, roughness: 1 });
+  const hedgeMaterial = material({ color: 0xffffff, roughness: 1, map: hedgeMap });
   const canopyMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.95, flatShading: true });
   const WET = new THREE.Color(0.5, 0.39, 0.27);
   const DRYING = new THREE.Color(0.86, 0.8, 0.72);
@@ -363,7 +442,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const water = track(new THREE.PlaneGeometry(PIT - WALL * 2, PIT - WALL * 2));
   // Inside faces of the walls: stained up to the liquid line, with a dark tide mark.
   const INNER = PIT - WALL * 2;
-  const LINING_TOP = WALL_HEIGHT * 0.8;
+  const LINING_TOP = LIQUID_Y + 0.06;
   const liningSide = box(0.02, LINING_TOP, INNER);
   const liningEnd = box(INNER, LINING_TOP, 0.02);
   const tideSide = box(0.025, 0.05, INNER);
@@ -382,6 +461,12 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const valveStem = track(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8));
   const handwheel = track(new THREE.TorusGeometry(0.17, 0.035, 8, 22));
   const support = box(0.38, 0.22, 0.56);
+  const depthShade = track(new THREE.PlaneGeometry(INNER, INNER));
+  const splash = track(new THREE.PlaneGeometry(1.5, 1.5));
+  const spoutRun = track(new THREE.CylinderGeometry(0.09, 0.09, 1, 12));
+  const spoutJoint = track(new THREE.SphereGeometry(0.11, 12, 8));
+  const hedgeBlock = box(1, 1, 1);
+  const headerWheelMaterial = material({ color: COLORS.headerWheel, roughness: 0.4, metalness: 0.5 });
   const trunk = track(new THREE.CylinderGeometry(0.12, 0.16, 1, 8));
   const canopy = track(new THREE.IcosahedronGeometry(1, 1));
   const outlineGeometry = track(new THREE.EdgesGeometry(new THREE.BoxGeometry(PIT + 0.26, WALL_HEIGHT + RIM + 0.06, PIT + 0.26)));
@@ -431,9 +516,22 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     bake(tideEnd, waterlineMaterial, place(x, tideY, z - inner), { cast: false });
     bake(tideEnd, waterlineMaterial, place(x, tideY, z + inner), { cast: false });
     const waterColor = pondWaterColor(pond);
+    // Depth shading over the liquid (or the floor of an empty pit).
+    bake(depthShade, depthMaterial, place(x, (waterColor ? LIQUID_Y : 0.17) + 0.01, z, { rotateX: -Math.PI / 2 }), { cast: false });
+    // Inflow spout over the outer wall, pouring into the pit.
+    const spoutX = x + PIT / 2 - 0.85;
+    const spoutY = WALL_HEIGHT + 0.08 + RIM + 0.12;
+    const spoutOut = z + outward * (PIT / 2 + 0.25);
+    const spoutIn = z + outward * (PIT / 2 - 0.8);
+    bake(spoutRun, pipeMaterial, place(spoutX, spoutY, (spoutOut + spoutIn) / 2, { rotateX: Math.PI / 2, scaleY: Math.abs(spoutOut - spoutIn) }));
+    bake(spoutJoint, pipeMaterial, place(spoutX, spoutY, spoutIn));
+    bake(spoutRun, pipeMaterial, place(spoutX, spoutY - 0.18, spoutIn, { scaleY: 0.36 }));
+    bake(spoutJoint, pipeMaterial, place(spoutX, spoutY, spoutOut));
+    bake(spoutRun, pipeMaterial, place(spoutX, spoutY / 2, spoutOut, { scaleY: spoutY }));
+    if (waterColor) bake(splash, splashMaterial, place(spoutX - 0.25, LIQUID_Y + 0.02, spoutIn - outward * 0.1, { rotateX: -Math.PI / 2 }), { cast: false });
     if (waterColor) {
       const tinted = withColor(water, new THREE.Color(waterColor));
-      bake(tinted, waterMaterial, place(x, WALL_HEIGHT * 0.74, z, { rotateX: -Math.PI / 2 }), { cast: false });
+      bake(tinted, waterMaterial, place(x, LIQUID_Y, z, { rotateX: -Math.PI / 2 }), { cast: false });
       tinted.dispose();
     }
 
@@ -463,6 +561,10 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     bake(branch, pipeMaterial, place(px, (PIPE_Y + valveY) / 2, edgeZ, { scaleY: valveY - PIPE_Y }));
     bake(elbow, pipeMaterial, place(px, PIPE_Y, edgeZ));
     bake(flange, pipeMaterial, place(px, PIPE_Y, HEADER_Z + towardHeader * 0.2, { rotateX: Math.PI / 2 }));
+    const lineValveZ = HEADER_Z - towardHeader * 0.75;
+    bake(flange, pipeMaterial, place(px, PIPE_Y, lineValveZ, { rotateX: Math.PI / 2 }));
+    bake(valveStem, valveMaterial, place(px, PIPE_Y + 0.2, lineValveZ));
+    bake(handwheel, headerWheelMaterial, place(px, PIPE_Y + 0.31, lineValveZ, { rotateX: -Math.PI / 2, scale: 0.8 }));
     bake(valveBody, valveMaterial, place(px, valveY + 0.15, edgeZ));
     bake(valveStem, valveMaterial, place(px, valveY + 0.4, edgeZ));
     bake(handwheel, wheelMaterial, place(px, valveY + 0.5, edgeZ, { rotateX: -Math.PI / 2 }));
@@ -498,12 +600,41 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     bake(support, supportMaterial, place(sx, 0.08 + 0.11, HEADER_Z));
   }
 
-  // A line of trees behind the yard and along its right side (never in front of the pits).
+  // Clipped hedges ring the lawn (open on the left for the access road).
+  const hedgeRand = seeded(17);
+  const hedgeOffset = 1.7;
+  const hedgeRun = (x1, z1, x2, z2) => {
+    const length = Math.hypot(x2 - x1, z2 - z1);
+    const count = Math.max(1, Math.round(length / 1.6));
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const height = 0.6 + hedgeRand() * 0.22;
+      const along = length / count + 0.05;
+      const horizontal = Math.abs(x2 - x1) > Math.abs(z2 - z1);
+      bake(hedgeBlock, hedgeMaterial, new THREE.Matrix4().compose(
+        new THREE.Vector3(x1 + (x2 - x1) * t, height / 2 - 0.05, z1 + (z2 - z1) * t),
+        new THREE.Quaternion(),
+        new THREE.Vector3(horizontal ? along : 0.9, height, horizontal ? 0.9 : along),
+      ));
+    }
+  };
+  const hx1 = yardLeft - hedgeOffset;
+  const hx2 = yardRight + hedgeOffset;
+  const hz = yardDepth / 2 + hedgeOffset;
+  hedgeRun(hx1, -hz, hx2, -hz);
+  hedgeRun(hx1, hz, hx2, hz);
+  hedgeRun(hx2, -hz, hx2, hz);
+  hedgeRun(hx1, -hz, hx1, -ROAD_W / 2 - 0.6);
+  hedgeRun(hx1, ROAD_W / 2 + 0.6, hx1, hz);
+
+  // Trees outside the hedges: along the back, down the right side, and at the front corners
+  // (never in front of the pits, so the front view stays clear).
   const treeRand = seeded(42);
-  const backZ = -yardDepth / 2 - 2.2;
+  const backZ = -hz - 1.6;
   const trees = [];
-  for (let tx = yardLeft + 1.5; tx < yardRight; tx += 3.4 + treeRand() * 1.6) trees.push([tx, backZ - treeRand() * 1.2]);
-  for (let tz = backZ + 4; tz < yardDepth / 2 - 1; tz += 3.6 + treeRand() * 1.5) trees.push([yardRight + 2 + treeRand() * 1.2, tz]);
+  for (let tx = yardLeft - 2; tx < yardRight + 3; tx += 3.2 + treeRand() * 1.8) trees.push([tx, backZ - treeRand() * 1.2]);
+  for (let tz = backZ + 3.5; tz < hz + 2; tz += 3.4 + treeRand() * 1.5) trees.push([hx2 + 1.8 + treeRand() * 1.2, tz]);
+  trees.push([hx1 - 1.6, hz + 1.4], [hx1 - 1.2, -hz + 3.2], [hx1 - 2.4, hz - 3]);
   trees.forEach(([tx, tz], index) => {
     const size = 1.1 + treeRand() * 0.7;
     const trunkHeight = 0.9 + treeRand() * 0.5;
@@ -534,9 +665,9 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   // ----- Views ----------------------------------------------------------------------
   const center = new THREE.Vector3(yardCenterX, 0, 0);
   const yardCorners = [];
-  for (const x of [yardLeft, yardRight]) for (const y of [0, WALL_HEIGHT + 2.4]) for (const zz of [-yardDepth / 2, yardDepth / 2]) yardCorners.push(new THREE.Vector3(x, y, zz));
+  for (const x of [yardLeft - LAWN, yardRight + LAWN]) for (const y of [0, WALL_HEIGHT + 0.6]) for (const zz of [-yardDepth / 2 - LAWN, yardDepth / 2 + LAWN]) yardCorners.push(new THREE.Vector3(x, y, zz));
   const DIRECTIONS = {
-    oblique: new THREE.Vector3(0, 1, 0.62).normalize(),
+    oblique: new THREE.Vector3(0, 1, 0.24).normalize(),
     top: new THREE.Vector3(0, 1, 0.0001).normalize(),
     front: new THREE.Vector3(0, 0.62, 1).normalize(),
     portrait: new THREE.Vector3(0.75, 1, 0).normalize(),
@@ -559,7 +690,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
       maxX = Math.max(maxX, Math.abs(p.x));
       maxY = Math.max(maxY, Math.abs(p.y));
     }
-    return Math.max(maxY, maxX / aspect) * 1.04;
+    return Math.max(maxY, maxX / aspect) * 1.0;
   };
   const applyFrustum = () => {
     camera.left = -halfHeight * aspect;

@@ -445,3 +445,15 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
 /* Locked camera: the canvas is a picture to click, not to drag. */
 .pond-scene .pond-canvas, .pond-scene .pond-canvas:active { cursor: default; touch-action: pan-y; }
 .pond-scene { touch-action: pan-y; }
+
+/* Site-plan look from the reference image: dark slate plates, white row chips. */
+.pond-plate { min-width: 46px; padding: 4px 8px 5px; border-width: 2px; border-radius: 6px; box-shadow: 0 3px 8px rgb(15 25 30 / .35); }
+.pond-plate b { font-size: 17px; }
+.pond-plate span { font-size: 12px; }
+.pond-plate-empty { background: #2F3D47; }
+.pond-row-label { padding: 5px 12px; border: 1px solid #D5DBD7; border-radius: 8px; background: #FFFFFF; box-shadow: 0 2px 6px rgb(15 25 30 / .18); font-size: 14px; }
+.pond-row-label small { font-size: 11px; }
+@media (max-width: 639px) {
+  .pond-plate { min-width: 24px; padding: 1px 4px; border-width: 1px; }
+  .pond-plate b { font-size: 12px; }
+}
