@@ -66,5 +66,15 @@ export function textOn(hex) {
   return contrast(hex, '#FFFFFF') >= contrast(hex, '#000000') ? '#FFFFFF' : '#000000';
 }
 
+/** Running day count of a finished pit ("วันที่ 63 เกินกำหนด 35 วัน"); empty when the server sent none. */
+export const overdueText = pond => pond?.status === 'ready' && pond.cycle_day
+  ? `วันที่ ${pond.cycle_day}${pond.days_overdue ? ` เกินกำหนด ${pond.days_overdue} วัน` : ''}`
+  : '';
+
+/** Second line of a pit's 3D plate: days left while fermenting, the running day count once finished. */
+export const plateLine = pond => pond.status === 'fermenting'
+  ? `${pond.days_left} วัน`
+  : pond.status === 'ready' ? (pond.cycle_day ? `${pond.cycle_day} วัน` : 'ครบ') : 'ว่าง';
+
 /** CSS gradient of the fermenting scale, for the legend. */
 export const FERMENT_GRADIENT = `linear-gradient(90deg, ${STOPS.map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ')})`;

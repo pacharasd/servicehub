@@ -82,6 +82,9 @@ class PondController extends Controller
         $cycle = $this->cycle($fills, $lastRelease);
         $readyOn = $cycle ? $cycle['start']->copy()->addDays(self::FERMENT_DAYS) : null;
         $daysLeft = $readyOn ? max(0, (int) $today->diffInDays($readyOn, false)) : null;
+        // The count keeps running after 28 days until the sludge is released to the bed.
+        $cycleDay = $cycle ? max(1, (int) $cycle['start']->diffInDays($today, false) + 1) : null;
+        $daysOverdue = $readyOn ? max(0, (int) $readyOn->diffInDays($today, false)) : null;
 
         $open = $batches->first(fn ($batch) => $batch->collected_on === null);
         $lastCollected = $batches->filter(fn ($batch) => $batch->collected_on !== null)->sortBy('collected_on')->last();
@@ -100,6 +103,8 @@ class PondController extends Controller
             'last_fill' => $cycle ? $cycle['last']->toDateString() : null,
             'ready_on' => $readyOn?->toDateString(),
             'days_left' => $cycle ? $daysLeft : null,
+            'cycle_day' => $cycleDay,
+            'days_overdue' => $daysOverdue,
             'volume' => $cycle ? round($cycle['volume'], 3) : 0,
             'fills' => $cycle ? $cycle['fills'] : 0,
             'bed' => [

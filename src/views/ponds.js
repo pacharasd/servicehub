@@ -14,7 +14,7 @@ import { esc, number, thaiDate } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
 import { pageHeading, primaryButton } from '../utils/layout.js';
 import { stopCode } from '../data.js';
-import { pondWaterColor, textOn, daysFermented, FERMENT_GRADIENT } from '../utils/pondColors.js';
+import { pondWaterColor, textOn, daysFermented, overdueText, FERMENT_GRADIENT } from '../utils/pondColors.js';
 
 // Same day-graded water colour as the 3D view; empty pits keep the bare-concrete tile.
 const fermentDays = () => state.meta.ferment_days || 28;
@@ -43,14 +43,14 @@ const statusOf = pond => POND_STATUS[pond.status] || POND_STATUS.empty;
 const bedOf = pond => pond.bed || { status: 'empty' };
 const isDrying = pond => bedOf(pond).status === 'drying';
 const todayIso = () => state.meta.today || new Date().toISOString().slice(0, 10);
-const dayText = pond => pond.status === 'fermenting' ? `เหลือ ${number(pond.days_left)} วัน` : pond.status === 'ready' ? 'ครบแล้ว' : 'ว่าง';
+const dayText = pond => pond.status === 'fermenting' ? `เหลือ ${number(pond.days_left)} วัน` : pond.status === 'ready' ? (pond.cycle_day ? `หมัก ${number(pond.cycle_day)} วัน` : 'ครบแล้ว') : 'ว่าง';
 
 function pondTile(pond, selectedId) {
   const selected = pond.id === selectedId;
   return `
     <li class="pond-cell">
       <button type="button" class="pond-tile pond-${esc(pond.status)}"${waterStyle(pond)} data-action="select-pond" data-pond-id="${esc(String(pond.id))}"
-        aria-pressed="${selected}" aria-label="${esc(pond.name)}: ${esc(statusOf(pond).label)}${pond.status === 'fermenting' ? ` เหลือ ${esc(String(pond.days_left))} วัน` : ''}${isDrying(pond) ? ` ลานทรายกำลังตากตะกอน ${esc(String(bedOf(pond).drying_days))} วัน` : ''}">
+        aria-pressed="${selected}" aria-label="${esc(pond.name)}: ${esc(statusOf(pond).label)}${pond.status === 'fermenting' ? ` เหลือ ${esc(String(pond.days_left))} วัน` : ''}${overdueText(pond) ? ` ${esc(overdueText(pond))}` : ''}${isDrying(pond) ? ` ลานทรายกำลังตากตะกอน ${esc(String(bedOf(pond).drying_days))} วัน` : ''}">
         <span class="pond-tile-number">${esc(String(pond.number))}</span>
         <span class="pond-tile-state">${esc(dayText(pond))}</span>
       </button>
@@ -82,12 +82,16 @@ export function pondDetail(pond) {
         <h3 class="text-lg font-bold text-ink">${esc(pond.name)}</h3>
         <p class="mt-0.5 text-xs text-muted">แถวที่ ${esc(String(pond.row))} · ตำแหน่งที่ ${esc(String(pond.position))}</p>
       </div>
-      <span class="pond-badge pond-${esc(pond.status)}"${waterStyle(pond)}>${esc(status.label)}${pond.status === 'fermenting' ? ` วันที่ ${number(daysFermented(pond, fermentDays()) + 1)}` : ''}</span>
+      <span class="pond-badge pond-${esc(pond.status)}"${waterStyle(pond)}>${esc(status.label)}${pond.status === 'fermenting' ? ` วันที่ ${number(daysFermented(pond, fermentDays()) + 1)}` : ''}${pond.status === 'ready' && pond.cycle_day ? ` · วันที่ ${number(pond.cycle_day)}` : ''}</span>
     </div>
     ${pond.status === 'fermenting' ? `
       <div class="mt-4">
         <p class="type-kpi tabular-nums text-ink">${number(pond.days_left)} <span class="text-sm font-normal text-muted">วันจะครบกำหนด</span></p>
         <div class="pond-progress mt-2" role="progressbar" aria-label="ความคืบหน้ารอบหมัก" aria-valuemin="0" aria-valuemax="${esc(String(state.meta.ferment_days || 28))}" aria-valuenow="${esc(String((state.meta.ferment_days || 28) - pond.days_left))}"><span style="width:${Math.min(100, Math.max(0, ((state.meta.ferment_days || 28) - pond.days_left) / (state.meta.ferment_days || 28) * 100))}%"></span></div>
+      </div>` : pond.status === 'ready' && pond.cycle_day ? `
+      <div class="mt-4">
+        <p class="type-kpi tabular-nums text-ink">${number(pond.cycle_day)} <span class="text-sm font-normal text-muted">วันที่หมักแล้ว</span></p>
+        <p class="mt-1 text-sm font-semibold text-[#8A4B0B]">${pond.days_overdue ? `เกินกำหนด ${number(pond.days_overdue)} วัน · ` : ''}${esc(status.note)}</p>
       </div>` : `<p class="mt-4 text-sm text-muted">${esc(status.note)}</p>`}
     <dl class="m-0 mt-4">
       ${row('เริ่มรอบหมัก', pond.cycle_start ? thaiDate(pond.cycle_start) : '—')}
@@ -321,7 +325,7 @@ export function bindPondsPage(root = document) {
         selected: state.selected,
         onSelect: id => select(id, { fromScene: true }),
         tooltip: container.querySelector('[data-pond-tooltip]'),
-        describe: pond => `${pond.name} · ${statusOf(pond).label}${pond.status === 'fermenting' ? ` · เหลือ ${pond.days_left} วัน` : ''}${isDrying(pond) ? ` · ลานทรายตาก ${bedOf(pond).drying_days} วัน` : ''}`,
+        describe: pond => `${pond.name} · ${statusOf(pond).label}${pond.status === 'fermenting' ? ` · เหลือ ${pond.days_left} วัน` : ''}${overdueText(pond) ? ` · ${overdueText(pond)}` : ''}${isDrying(pond) ? ` · ลานทรายตาก ${bedOf(pond).drying_days} วัน` : ''}`,
       });
       status?.remove();
     })

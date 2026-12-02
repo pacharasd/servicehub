@@ -22,7 +22,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { pondWaterColor } from '../utils/pondColors.js';
+import { pondWaterColor, plateLine } from '../utils/pondColors.js';
 
 // ----- Procedural surface textures (drawn once on a small canvas, no image files) -----
 // Seeded so the yard looks the same on every visit.
@@ -243,7 +243,6 @@ function pitPositions(ponds) {
   return positions;
 }
 
-const plateLine = pond => pond.status === 'fermenting' ? `${pond.days_left} วัน` : pond.status === 'ready' ? 'ครบ' : 'ว่าง';
 
 export function createPondScene(container, ponds, { selected = null, onSelect = () => {}, tooltip = null, describe = pond => pond.name } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });

@@ -156,3 +156,24 @@ test('editors can cancel the latest release from the pit card; viewers cannot', 
   window.serviceHubUser = { roles: ['viewer'], permissions: ['fermentation-ponds.view'] };
   assert.equal(new JSDOM(bedSection(drying)).window.document.querySelector('[data-action="cancel-release"]'), null);
 });
+
+test('a finished pit keeps counting days past 28 on the card, tile and badge', async () => {
+  const { pondsPage, pondDetail } = await import('../../src/views/ponds.js');
+  const overdue = ponds.map(p => p.number === 6 ? { ...p, cycle_day: 63, days_overdue: 34 } : p.number === 5 ? { ...p, cycle_day: 12, days_overdue: 0 } : p);
+  const doc = new JSDOM(pondsPage({ ponds: overdue, meta: { ferment_days: 28 }, selected: 106 })).window.document;
+  const card = doc.querySelector('#pond-detail').textContent.replace(/\s+/g, ' ');
+  assert.match(doc.querySelector('#pond-detail .pond-badge').textContent, /หมักครบ 28 วัน · วันที่ 63/);
+  assert.match(card, /63 วันที่หมักแล้ว/);
+  assert.match(card, /เกินกำหนด 34 วัน/);
+  const tile = doc.querySelector('button[data-pond-id="106"]');
+  assert.match(tile.textContent.replace(/\s+/g, ' '), /หมัก 63 วัน/);
+  assert.match(tile.getAttribute('aria-label'), /วันที่ 63 เกินกำหนด 34 วัน/);
+  assert.match(pondDetail(overdue[4]), /วันที่ 12/);
+});
+
+test('3D plate line shows the running day count for a finished pit', async () => {
+  const { plateLine } = await import('../../src/utils/pondColors.js');
+  assert.equal(plateLine({ status: 'ready', days_left: 0, cycle_day: 63 }), '63 วัน');
+  assert.equal(plateLine({ status: 'fermenting', days_left: 6 }), '6 วัน');
+  assert.equal(plateLine({ status: 'empty' }), 'ว่าง');
+});

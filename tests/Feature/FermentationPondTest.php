@@ -87,6 +87,26 @@ class FermentationPondTest extends TestCase
         $this->assertSame(2, $ponds[31]['row']);
     }
 
+    public function test_day_count_keeps_running_past_28_days(): void
+    {
+        // Today is 1 Dec. Pond 5 started 20 Nov (day 12); pond 6 started 1 Oct, finished 29 Oct.
+        $this->pump('2026-11-20', $this->pond(5), 10);
+        $this->pump('2026-10-01', $this->pond(6), 8);
+
+        $ponds = collect($this->getJson('/api/ponds')->assertOk()->json('data'))->keyBy('number');
+
+        $this->assertSame(12, $ponds[5]['cycle_day']);
+        $this->assertSame(0, $ponds[5]['days_overdue']);
+
+        $this->assertSame('ready', $ponds[6]['status']);
+        $this->assertSame(62, $ponds[6]['cycle_day']);
+        $this->assertSame(33, $ponds[6]['days_overdue']);
+        $this->assertSame(0, $ponds[6]['days_left']);
+
+        $this->assertNull($ponds[1]['cycle_day']);
+        $this->assertNull($ponds[1]['days_overdue']);
+    }
+
     public function test_a_fill_after_the_cycle_ends_starts_a_new_cycle(): void
     {
         $this->pump('2026-10-01', $this->pond(7), 8);
