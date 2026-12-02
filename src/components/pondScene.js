@@ -1,25 +1,130 @@
 /**
  * src/components/pondScene.js
- * The 31 septic fermentation pits drawn as a clean engineering site plan:
- * an orthographic camera (every pit the same size on screen), three fixed views
- * (oblique, top, front) with limited rotation, a flat concrete yard with bay
- * seams, two labelled rows of pits with a shared header pipe between them, a sand
- * drying bed on the outer side of every pit, and a status plate above each pit
- * that reads without clicking (pit number + days left). Plates, row labels and drying-bed
- * labels are HTML (CSS2DRenderer) so the text stays crisp at a fixed size at any zoom.
+ * The 31 septic fermentation pits as a realistic site model: weathered concrete pits with
+ * stained inner walls and a tide mark, liquid with a mottled surface and a ripple sheen,
+ * raked sand drying beds inside low kerbs, outlet risers with red-handwheel gate valves
+ * feeding a header pipe on concrete saddles, a pump house, and a lawn with trees behind
+ * the yard. Surfaces are small procedural canvas textures (no image files).
  *
- * Water colour follows days fermented (utils/pondColors.js); a bed holding released
- * sludge is tinted wet and carries a "ตาก N วัน" chip on the bed itself. Static geometry is baked
+ * An orthographic camera (every pit the same size on screen) with three fixed views
+ * (oblique, top, front) chosen by buttons only. A status plate above each pit reads
+ * without clicking (pit number + days left). Plates, row labels and drying-bed labels
+ * are HTML (CSS2DRenderer) so the text stays crisp.
+ *
+ * Liquid colour follows days fermented (utils/pondColors.js); a bed holding released
+ * sludge is tinted wet and carries a "ตาก N วัน" chip. Static geometry is baked
  * into one merged mesh per material, the shadow map is drawn once, rendering happens
  * on demand, and every GPU resource is freed on dispose or when the container leaves
- * the document. The schematic has no real dimensions or orientation, so it draws no
- * scale bar and no north arrow.
+ * the document.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { pondWaterColor } from '../utils/pondColors.js';
+
+// ----- Procedural surface textures (drawn once on a small canvas, no image files) -----
+// Seeded so the yard looks the same on every visit.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function paintCanvas(size, paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) paint(ctx, size);
+  return canvas;
+}
+
+/** Soft blotches plus fine speckle: the base of concrete, sand, grass and sludge. */
+function speckle(ctx, size, { base, blotches = [], dots = [], seed = 1, density = 0.3 }) {
+  const rand = seeded(seed);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, size, size);
+  for (const [color, count, radius] of blotches) {
+    for (let i = 0; i < count; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = radius * (0.5 + rand());
+      // Draw wrapped copies so the texture tiles without seams.
+      for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+        const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        g.addColorStop(0, color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+      }
+    }
+  }
+  const total = Math.round(size * size * density);
+  for (let i = 0; i < total; i++) {
+    ctx.fillStyle = dots[Math.floor(rand() * dots.length)];
+    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 1, 1);
+  }
+}
+
+const concreteCanvas = () => paintCanvas(256, (ctx, size) => speckle(ctx, size, {
+  base: '#f1f1ee', seed: 7, density: 0.35,
+  blotches: [['rgba(120,118,108,0.10)', 14, 40], ['rgba(255,255,255,0.18)', 10, 34], ['rgba(90,88,78,0.07)', 6, 70]],
+  dots: ['rgba(80,80,74,0.22)', 'rgba(255,255,255,0.5)', 'rgba(110,108,100,0.14)'],
+}));
+
+const sandCanvas = () => paintCanvas(256, (ctx, size) => {
+  speckle(ctx, size, {
+    base: '#f6efe2', seed: 21, density: 0.55,
+    blotches: [['rgba(150,112,60,0.12)', 16, 30], ['rgba(255,252,240,0.25)', 10, 26]],
+    dots: ['rgba(120,86,40,0.30)', 'rgba(255,255,255,0.6)', 'rgba(160,120,70,0.22)', 'rgba(90,64,30,0.18)'],
+  });
+  // Faint rake lines across the bed.
+  ctx.strokeStyle = 'rgba(120,90,50,0.10)';
+  ctx.lineWidth = 2;
+  for (let y = 8; y < size; y += 16) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke(); }
+});
+
+const grassCanvas = () => paintCanvas(256, (ctx, size) => speckle(ctx, size, {
+  base: '#8aa565', seed: 3, density: 0.7,
+  blotches: [['rgba(70,100,45,0.35)', 18, 36], ['rgba(170,180,105,0.30)', 12, 30], ['rgba(60,85,40,0.25)', 8, 60]],
+  dots: ['#6f8f4c', '#9fb874', '#5f7f42', '#a9bd7c', '#7c9a57'],
+}));
+
+const sludgeCanvas = () => paintCanvas(128, (ctx, size) => speckle(ctx, size, {
+  base: '#ffffff', seed: 11, density: 0.25,
+  blotches: [['rgba(60,45,25,0.14)', 10, 20], ['rgba(255,255,255,0.10)', 6, 16]],
+  dots: ['rgba(70,55,35,0.14)', 'rgba(40,30,20,0.08)'],
+}));
+
+/** Tileable ripple normal map for the liquid surface (sum of whole-period sine waves). */
+const rippleCanvas = () => paintCanvas(128, (ctx, size) => {
+  const waves = [[3, 1, 0.9, 0.3], [-2, 3, 0.6, 1.7], [5, -2, 0.35, 2.4], [1, 6, 0.25, 0.8]];
+  const image = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let dx = 0;
+      let dy = 0;
+      for (const [kx, ky, amp, phase] of waves) {
+        const angle = (2 * Math.PI * (kx * x + ky * y)) / size + phase;
+        const slope = amp * Math.cos(angle) * 0.18;
+        dx += slope * kx;
+        dy += slope * ky;
+      }
+      const length = Math.hypot(dx, dy, 1);
+      const i = (y * size + x) * 4;
+      image.data[i] = ((-dx / length) * 0.5 + 0.5) * 255;
+      image.data[i + 1] = ((-dy / length) * 0.5 + 0.5) * 255;
+      image.data[i + 2] = ((1 / length) * 0.5 + 0.5) * 255;
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+});
 
 const PIT = 3.7;          // pit outer footprint (schematic units)
 const WALL = 0.26;        // wall thickness
@@ -34,20 +139,29 @@ const HEADER_Z = 0;
 const LEFT_MARGIN = 4.6;  // room on the yard for the row labels
 
 const COLORS = {
-  background: 0xeef2ef,
-  ground: 0xe2e7e2,
-  yard: 0xd3d7d1,
-  seam: 0xbfc4be,
-  wall: 0xc8ccc6,
-  rim: 0xe9ebe7,
-  floor: 0xb2b7b1,
-  sand: 0xd9c08c,
-  pipe: 0x8f989b,
-  valve: 0x55606a,
-  pump: 0x6c777b,
+  background: 0xe4eadf,
+  ground: 0xffffff,     // grass texture carries the colour
+  yard: 0xc9cbc4,
+  seam: 0xa9aca5,
+  wall: 0xc2c4bd,
+  rim: 0xe4e4de,
+  lining: 0x8f8a7c,     // weathered, stained inside of the pit walls
+  waterline: 0x5d5546,
+  floor: 0x8e8a7f,
+  sand: 0xd8bf8a,
+  kerb: 0xd2d3cc,
+  pipe: 0x7f8b90,
+  valve: 0x3f4950,
+  wheel: 0xb8382c,      // red handwheels, as on real gate valves
+  support: 0xb5b7b0,
+  pumpWall: 0xdedcd3,
+  pumpRoof: 0x2f5d52,
+  door: 0x4a5a5e,
+  trunk: 0x6b5236,
   hover: 0xffffff,
   selected: 0xc9a54a,
 };
+const CANOPY = [0x4f7a3c, 0x5c8a45, 0x456e36, 0x6b9450];
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -109,9 +223,19 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   controls.enablePan = false;
   controls.enableZoom = false;
 
-  // Soft, even light: open sky plus a high sun; shadows present but never black.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c2b8, 1.35));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  const disposables = [];
+  const track = item => { disposables.push(item); return item; };
+
+  // Daylight: a soft environment for reflections on the liquid and pipes, open sky,
+  // and a warm high sun; shadows present but never black.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  scene.environment = track(pmrem.fromScene(room, 0.04).texture);
+  if ('environmentIntensity' in scene) scene.environmentIntensity = 0.45;
+  room.dispose?.();
+  pmrem.dispose();
+  scene.add(new THREE.HemisphereLight(0xf4f8ff, 0x9aa48c, 0.95));
+  const sun = new THREE.DirectionalLight(0xfff4e2, 1.9);
   sun.position.set(-18, 40, 26);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -121,10 +245,22 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   if ('intensity' in sun.shadow) sun.shadow.intensity = 0.55;
   scene.add(sun);
 
-  const disposables = [];
-  const track = item => { disposables.push(item); return item; };
   const material = options => track(new THREE.MeshStandardMaterial(options));
   const box = (w, h, d) => track(new THREE.BoxGeometry(w, h, d));
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const texture = (canvas, { repeat = 1, color = true } = {}) => {
+    const map = track(new THREE.CanvasTexture(canvas));
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(...(Array.isArray(repeat) ? repeat : [repeat, repeat]));
+    map.anisotropy = anisotropy;
+    if (color) map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  };
+  const concrete = concreteCanvas();
+  const concreteMap = texture(concrete);
+  const sandMap = texture(sandCanvas());
+  const sludgeMap = texture(sludgeCanvas());
+  const rippleMap = texture(rippleCanvas(), { repeat: 2, color: false });
 
   const positions = pitPositions(ponds);
   const xs = [...positions.values()].map(p => p.x);
@@ -135,14 +271,14 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const yardCenterX = (yardLeft + yardRight) / 2;
   const yardWidth = yardRight - yardLeft;
 
-  // Ground and yard: flat, quiet colours; no texture noise.
-  const ground = new THREE.Mesh(track(new THREE.PlaneGeometry(600, 600)), material({ color: COLORS.ground, roughness: 1 }));
+  // Lawn around a poured-concrete yard.
+  const ground = new THREE.Mesh(track(new THREE.PlaneGeometry(600, 600)), material({ color: COLORS.ground, roughness: 1, map: texture(grassCanvas(), { repeat: 110 }) }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.08;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const yard = new THREE.Mesh(box(yardWidth, 0.16, yardDepth), material({ color: COLORS.yard, roughness: 0.95 }));
+  const yard = new THREE.Mesh(box(yardWidth, 0.16, yardDepth), material({ color: COLORS.yard, roughness: 0.95, map: texture(concrete, { repeat: [yardWidth / 6, yardDepth / 6] }) }));
   yard.position.set(yardCenterX, 0, 0);
   yard.receiveShadow = true;
   scene.add(yard);
@@ -166,26 +302,46 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   scene.add(new THREE.LineSegments(seamGeometry, track(new THREE.LineBasicMaterial({ color: COLORS.seam }))));
 
   // Shared header pipe between the rows, with the pump house in the middle.
-  const pipeMaterial = material({ color: COLORS.pipe, roughness: 0.4, metalness: 0.5 });
+  const pipeMaterial = material({ color: COLORS.pipe, roughness: 0.35, metalness: 0.6 });
   const header = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.2, halfWidth * 2 + 1.2, 20)), pipeMaterial);
   header.rotation.z = Math.PI / 2;
-  header.position.set(0, 0.32, HEADER_Z);
+  header.position.set(0, 0.36, HEADER_Z);
   header.castShadow = true;
   scene.add(header);
-  const pump = new THREE.Mesh(box(1.5, 1.05, 1.3), material({ color: COLORS.pump, roughness: 0.55, metalness: 0.25 }));
-  pump.position.set(0, 0.6, HEADER_Z);
-  pump.castShadow = true;
-  scene.add(pump);
+
+  // Pump house: rendered block walls, a low hipped green roof and a steel door facing the camera.
+  const pumpHouse = new THREE.Group();
+  const pumpWalls = new THREE.Mesh(box(1.5, 1.0, 1.3), material({ color: COLORS.pumpWall, roughness: 0.9, map: concreteMap }));
+  pumpWalls.position.y = 0.58;
+  const roofGeometry = track(new THREE.ConeGeometry(1, 0.42, 4, 1));
+  roofGeometry.rotateY(Math.PI / 4);
+  const roof = new THREE.Mesh(roofGeometry, material({ color: COLORS.pumpRoof, roughness: 0.55, metalness: 0.3, flatShading: true }));
+  roof.scale.set(1.2, 1, 1.05);
+  roof.position.y = 1.29;
+  const door = new THREE.Mesh(box(0.46, 0.74, 0.04), material({ color: COLORS.door, roughness: 0.5, metalness: 0.4 }));
+  door.position.set(0.3, 0.45, 0.66);
+  pumpHouse.add(pumpWalls, roof, door);
+  pumpHouse.traverse(part => { part.castShadow = true; part.receiveShadow = true; });
+  pumpHouse.position.set(0, 0, HEADER_Z);
+  scene.add(pumpHouse);
 
   // Shared materials and part geometries.
-  const wallMaterial = material({ color: COLORS.wall, roughness: 0.85 });
-  const rimMaterial = material({ color: COLORS.rim, roughness: 0.7 });
-  const floorMaterial = material({ color: COLORS.floor, roughness: 1 });
-  const valveMaterial = material({ color: COLORS.valve, roughness: 0.45, metalness: 0.55 });
-  const waterMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.28, metalness: 0.05 });
+  const wallMaterial = material({ color: COLORS.wall, roughness: 0.88, map: concreteMap });
+  const rimMaterial = material({ color: COLORS.rim, roughness: 0.75, map: concreteMap });
+  const liningMaterial = material({ color: COLORS.lining, roughness: 0.95, map: concreteMap });
+  const waterlineMaterial = material({ color: COLORS.waterline, roughness: 0.9 });
+  const floorMaterial = material({ color: COLORS.floor, roughness: 1, map: concreteMap });
+  const kerbMaterial = material({ color: COLORS.kerb, roughness: 0.85, map: concreteMap });
+  const supportMaterial = material({ color: COLORS.support, roughness: 0.9, map: concreteMap });
+  const valveMaterial = material({ color: COLORS.valve, roughness: 0.4, metalness: 0.6 });
+  const wheelMaterial = material({ color: COLORS.wheel, roughness: 0.45, metalness: 0.2 });
+  // Liquid: graded colour per pit (vertex colours), mottled scum and a gentle ripple sheen.
+  const waterMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.3, metalness: 0, map: sludgeMap, normalMap: rippleMap, normalScale: new THREE.Vector2(0.22, 0.22) });
   // A bed holding released sludge is tinted wet and lightens over its first two weeks;
   // the tint is only a cue, the flat label carries the real day count.
-  const sandMaterial = material({ color: COLORS.sand, roughness: 1, vertexColors: true });
+  const sandMaterial = material({ color: COLORS.sand, roughness: 1, vertexColors: true, map: sandMap });
+  const trunkMaterial = material({ color: COLORS.trunk, roughness: 1 });
+  const canopyMaterial = material({ color: 0xffffff, vertexColors: true, roughness: 0.95, flatShading: true });
   const WET = new THREE.Color(0.5, 0.39, 0.27);
   const DRYING = new THREE.Color(0.86, 0.8, 0.72);
   const bedTint = pond => pond.bed?.status !== 'drying'
@@ -205,9 +361,29 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   const rimEnd = box(PIT - WALL * 2, RIM, WALL + 0.08);
   const floor = box(PIT - WALL * 2, 0.08, PIT - WALL * 2);
   const water = track(new THREE.PlaneGeometry(PIT - WALL * 2, PIT - WALL * 2));
-  const sand = box(PIT - 0.2, 0.12, SAND_DEPTH);
+  // Inside faces of the walls: stained up to the liquid line, with a dark tide mark.
+  const INNER = PIT - WALL * 2;
+  const LINING_TOP = WALL_HEIGHT * 0.8;
+  const liningSide = box(0.02, LINING_TOP, INNER);
+  const liningEnd = box(INNER, LINING_TOP, 0.02);
+  const tideSide = box(0.025, 0.05, INNER);
+  const tideEnd = box(INNER, 0.05, 0.025);
+  // Sand bed: sand laid slightly below a low concrete kerb.
+  const BED_W = PIT - 0.2;
+  const KERB = 0.13;
+  const KERB_H = 0.26;
+  const sand = box(BED_W, 0.14, SAND_DEPTH);
+  const kerbLong = box(BED_W + KERB * 2, KERB_H, KERB);
+  const kerbShort = box(KERB, KERB_H, SAND_DEPTH);
   const branch = track(new THREE.CylinderGeometry(0.11, 0.11, 1, 14));
-  const valveBody = track(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 16));
+  const elbow = track(new THREE.SphereGeometry(0.14, 14, 10));
+  const flange = track(new THREE.CylinderGeometry(0.27, 0.27, 0.07, 20));
+  const valveBody = track(new THREE.CylinderGeometry(0.17, 0.17, 0.3, 16));
+  const valveStem = track(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8));
+  const handwheel = track(new THREE.TorusGeometry(0.17, 0.035, 8, 22));
+  const support = box(0.38, 0.22, 0.56);
+  const trunk = track(new THREE.CylinderGeometry(0.12, 0.16, 1, 8));
+  const canopy = track(new THREE.IcosahedronGeometry(1, 1));
   const outlineGeometry = track(new THREE.EdgesGeometry(new THREE.BoxGeometry(PIT + 0.26, WALL_HEIGHT + RIM + 0.06, PIT + 0.26)));
   const outlineHover = track(new THREE.LineBasicMaterial({ color: COLORS.hover }));
   const outlineSelected = track(new THREE.LineBasicMaterial({ color: COLORS.selected }));
@@ -221,10 +397,10 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     if (!buckets.has(key)) buckets.set(key, { material: bucketMaterial, cast, parts: [] });
     buckets.get(key).parts.push(geometry.clone().applyMatrix4(matrix));
   };
-  const place = (x, y, z, { rotateX = 0, scaleY = 1 } = {}) => new THREE.Matrix4().compose(
+  const place = (x, y, z, { rotateX = 0, rotateZ = 0, scaleY = 1, scale = 1 } = {}) => new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(rotateX, 0, 0)),
-    new THREE.Vector3(1, scaleY, 1),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rotateX, 0, rotateZ)),
+    new THREE.Vector3(scale, scaleY * scale, scale),
   );
 
   const pickables = [];
@@ -243,6 +419,17 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     bake(rimEnd, rimMaterial, place(x, WALL_HEIGHT + 0.08 + RIM / 2, z - half));
     bake(rimEnd, rimMaterial, place(x, WALL_HEIGHT + 0.08 + RIM / 2, z + half));
     bake(floor, floorMaterial, place(x, 0.12, z), { cast: false });
+    const inner = INNER / 2 - 0.01;
+    const liningY = 0.16 + LINING_TOP / 2;
+    const tideY = 0.16 + LINING_TOP;
+    bake(liningSide, liningMaterial, place(x - inner, liningY, z), { cast: false });
+    bake(liningSide, liningMaterial, place(x + inner, liningY, z), { cast: false });
+    bake(liningEnd, liningMaterial, place(x, liningY, z - inner), { cast: false });
+    bake(liningEnd, liningMaterial, place(x, liningY, z + inner), { cast: false });
+    bake(tideSide, waterlineMaterial, place(x - inner, tideY, z), { cast: false });
+    bake(tideSide, waterlineMaterial, place(x + inner, tideY, z), { cast: false });
+    bake(tideEnd, waterlineMaterial, place(x, tideY, z - inner), { cast: false });
+    bake(tideEnd, waterlineMaterial, place(x, tideY, z + inner), { cast: false });
     const waterColor = pondWaterColor(pond);
     if (waterColor) {
       const tinted = withColor(water, new THREE.Color(waterColor));
@@ -258,13 +445,27 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     const tintedSand = withColor(sand, bedTint(pond));
     bake(tintedSand, sandMaterial, place(x, 0.12, bedZ), { cast: false });
     tintedSand.dispose();
+    const kerbY = 0.08 + KERB_H / 2;
+    bake(kerbLong, kerbMaterial, place(x, kerbY, bedZ - SAND_DEPTH / 2 - KERB / 2));
+    bake(kerbLong, kerbMaterial, place(x, kerbY, bedZ + SAND_DEPTH / 2 + KERB / 2));
+    bake(kerbShort, kerbMaterial, place(x - BED_W / 2 - KERB / 2, kerbY, bedZ));
+    bake(kerbShort, kerbMaterial, place(x + BED_W / 2 + KERB / 2, kerbY, bedZ));
 
-    // Branch pipe to the header with a valve on the rim.
+    // Outlet: a riser up the pit's end wall to a gate valve with a red handwheel,
+    // an elbow at the yard, and a branch running to a flange on the header.
+    const PIPE_Y = 0.36;
     const towardHeader = -outward;
-    const edgeZ = towardHeader * (PIT / 2);
-    const length = Math.abs(HEADER_Z - z) - PIT / 2;
-    bake(branch, pipeMaterial, place(x, 0.32, z + edgeZ + towardHeader * length / 2, { rotateX: Math.PI / 2, scaleY: length }));
-    bake(valveBody, valveMaterial, place(x, WALL_HEIGHT + 0.08 + RIM + 0.17, z + edgeZ - towardHeader * 0.12));
+    const px = x + 0.95; // off-centre so the status plate never hides the valve
+    const edgeZ = z + towardHeader * (PIT / 2 + 0.16);
+    const length = Math.abs(HEADER_Z - edgeZ);
+    const valveY = WALL_HEIGHT + 0.08 + 0.12;
+    bake(branch, pipeMaterial, place(px, PIPE_Y, edgeZ + towardHeader * length / 2, { rotateX: Math.PI / 2, scaleY: length }));
+    bake(branch, pipeMaterial, place(px, (PIPE_Y + valveY) / 2, edgeZ, { scaleY: valveY - PIPE_Y }));
+    bake(elbow, pipeMaterial, place(px, PIPE_Y, edgeZ));
+    bake(flange, pipeMaterial, place(px, PIPE_Y, HEADER_Z + towardHeader * 0.2, { rotateX: Math.PI / 2 }));
+    bake(valveBody, valveMaterial, place(px, valveY + 0.15, edgeZ));
+    bake(valveStem, valveMaterial, place(px, valveY + 0.4, edgeZ));
+    bake(handwheel, wheelMaterial, place(px, valveY + 0.5, edgeZ, { rotateX: -Math.PI / 2 }));
 
     const hit = new THREE.Mesh(pickBox, pickMaterial);
     hit.position.set(x, (WALL_HEIGHT + 0.5) / 2, z);
@@ -290,6 +491,27 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
     pits.set(pond.id, { pond, outline, plate });
   }
+
+  // Concrete saddles carry the header pipe.
+  for (let sx = -halfWidth + 1; sx <= halfWidth - 1; sx += PITCH * 2) {
+    if (Math.abs(sx) < 1.4) continue; // the pump house stands here
+    bake(support, supportMaterial, place(sx, 0.08 + 0.11, HEADER_Z));
+  }
+
+  // A line of trees behind the yard and along its right side (never in front of the pits).
+  const treeRand = seeded(42);
+  const backZ = -yardDepth / 2 - 2.2;
+  const trees = [];
+  for (let tx = yardLeft + 1.5; tx < yardRight; tx += 3.4 + treeRand() * 1.6) trees.push([tx, backZ - treeRand() * 1.2]);
+  for (let tz = backZ + 4; tz < yardDepth / 2 - 1; tz += 3.6 + treeRand() * 1.5) trees.push([yardRight + 2 + treeRand() * 1.2, tz]);
+  trees.forEach(([tx, tz], index) => {
+    const size = 1.1 + treeRand() * 0.7;
+    const trunkHeight = 0.9 + treeRand() * 0.5;
+    bake(trunk, trunkMaterial, place(tx, trunkHeight / 2, tz, { scaleY: trunkHeight }));
+    const leaves = withColor(canopy, new THREE.Color(CANOPY[index % CANOPY.length]));
+    bake(leaves, canopyMaterial, place(tx, trunkHeight + size * 0.75, tz, { scale: size }));
+    leaves.dispose();
+  });
 
   for (const { material: bucketMaterial, cast, parts } of buckets.values()) {
     const merged = track(mergeGeometries(parts, false));
