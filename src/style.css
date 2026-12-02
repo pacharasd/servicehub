@@ -441,3 +441,7 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
 .pond-stage .pond-scene { aspect-ratio: 3 / 1; }
 .pond-bed-chip { font-size: 11px; padding: 2px 7px; }
 @media (max-width: 639px) { .pond-stage .pond-scene { aspect-ratio: auto; height: 560px; } }
+
+/* Locked camera: the canvas is a picture to click, not to drag. */
+.pond-scene .pond-canvas, .pond-scene .pond-canvas:active { cursor: default; touch-action: pan-y; }
+.pond-scene { touch-action: pan-y; }

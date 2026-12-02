@@ -103,6 +103,11 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   controls.maxPolarAngle = THREE.MathUtils.degToRad(72);
   controls.screenSpacePanning = true;
   controls.zoomToCursor = true;
+  // The view is locked: visitors switch between the fixed views with the buttons only;
+  // dragging, panning and wheel-zoom never move the camera.
+  controls.enableRotate = false;
+  controls.enablePan = false;
+  controls.enableZoom = false;
 
   // Soft, even light: open sky plus a high sun; shadows present but never black.
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c2b8, 1.35));
@@ -408,16 +413,6 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     requestRender(300);
   };
 
-  /** Zoom in on one pit, keeping the current viewing direction. */
-  const pitView = id => {
-    const pit = pits.get(id);
-    if (!pit) return null;
-    const { x, z } = positions.get(id);
-    const target = new THREE.Vector3(x, 0.6, z);
-    const dir = camera.position.clone().sub(controls.target).normalize();
-    return { target, position: target.clone().addScaledVector(dir, 150), halfHeight, zoom: Math.min(controls.maxZoom, 3.2) };
-  };
-
   const resize = () => {
     const width = container.clientWidth || 1;
     const height = container.clientHeight || 1;
@@ -461,7 +456,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
       hoveredId = id;
       if (previous !== null) { paintOutline(previous); pits.get(previous)?.plate.element.classList.remove('is-hover'); }
       if (id !== null) { paintOutline(id); pits.get(id)?.plate.element.classList.add('is-hover'); }
-      renderer.domElement.style.cursor = id === null ? 'grab' : 'pointer';
+      renderer.domElement.style.cursor = id === null ? 'default' : 'pointer';
       requestRender();
     }
     if (!tooltip) return;
@@ -519,7 +514,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
       if (current) {
         current.plate.element.classList.add('is-selected');
         paintOutline(selectedId);
-        if (focus) { userMoved = true; flyTo(pitView(selectedId)); }
+        // Locked view: selecting a pit highlights it in place; the camera stays put.
       }
       requestRender();
     },

@@ -186,7 +186,7 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
           <div>
             <h2 id="pond-3d-title" class="text-base font-bold text-ink">ภาพจำลองบ่อหมัก 3 มิติ</h2>
-            <p class="mt-0.5 text-xs text-muted">ผังจำลอง ไม่ตามมาตราส่วน · ลากเพื่อเอียง เลื่อนเพื่อซูม คลิกบ่อเพื่อดูรายละเอียด</p>
+            <p class="mt-0.5 text-xs text-muted">ผังจำลอง ไม่ตามมาตราส่วน · เลือกมุมมองด้วยปุ่มด้านขวา คลิกบ่อเพื่อดูรายละเอียด</p>
           </div>
           <div class="flex items-center gap-2">
             <div class="pond-views" role="group" aria-label="มุมมองภาพ">
