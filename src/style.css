@@ -408,7 +408,7 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
 .pond-stage .pond-scene { background: #EEF2EF; }
 
 /* Pit plan labels (CSS2DRenderer layer over the canvas): crisp at any zoom. */
-.pond-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pond-labels { position: absolute; inset: 0; z-index: 1; isolation: isolate; pointer-events: none; overflow: hidden; }
 .pond-plate { pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: center; min-width: 40px; padding: 3px 6px 4px; border: 1.5px solid #FFFFFF; border-radius: 5px; background: var(--color-primary); color: #FFFFFF; line-height: 1.1; text-align: center; box-shadow: 0 2px 6px rgb(10 42 37 / .25); user-select: none; transition: transform 120ms ease, background-color 120ms ease; }
 .pond-plate::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 8px; height: 8px; margin-left: -4px; background: inherit; border-right: 1.5px solid #FFFFFF; border-bottom: 1.5px solid #FFFFFF; transform: rotate(45deg); }
 .pond-plate b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
