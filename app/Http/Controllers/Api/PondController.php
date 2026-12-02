@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\PondOccupancy;
 use App\Support\ServiceAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,8 +15,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * Status of the 31 septic fermentation pits (บ่อหมักสิ่งปฏิกูล) and their sand drying beds.
  *
- * A pit cycle starts with the first fill after the pit was last emptied and ferments for
- * FERMENT_DAYS from that first fill; further fills inside the window join the cycle.
+ * A pit cycle starts with the fill after the pit was last emptied and ferments for
+ * FERMENT_DAYS from it, the day count running on until release. One fill per cycle: a pit
+ * holding sludge takes no new pumping until released (App\Support\PondOccupancy). Records
+ * saved before that rule may still hold several fills; the cycle logic below groups them.
  * Releasing sludge onto the pit's sand bed empties the pit (fills on or before the release
  * date belong to the released cycle) and starts a drying batch, counted in days until the
  * dried sludge is collected. There is no fixed drying target: staff decide when it is dry.
@@ -135,6 +138,31 @@ class PondController extends Controller
         return response()->json(['data' => $data, 'meta' => ['ferment_days' => self::FERMENT_DAYS, 'today' => $this->today()->toDateString()]]);
     }
 
+    /**
+     * Which pits a pumping dated `date` may go into (the pumping form's pit dropdown).
+     * `except` is the record being edited, so its own pit stays free for it.
+     */
+    public function availability(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->can('fermentation-ponds.view'), 403);
+        $input = $request->validate(['date' => ['required', 'date_format:Y-m-d'], 'except' => ['nullable', 'integer']]);
+        $record = isset($input['except'])
+            ? DB::table('septic_pumpings')->whereNull('deleted_at')->find((int) $input['except'])
+            : null;
+
+        $ponds = DB::table('fermentation_ponds')->orderBy('row_number')->orderBy('position')->get(['id']);
+        $conflicts = PondOccupancy::conflicts($ponds->pluck('id')->map(fn ($id) => (int) $id)->all(), $input['date'], $record?->id, $record ? (string) $record->created_at : null);
+
+        return response()->json([
+            'data' => $ponds->map(fn ($pond) => [
+                'id' => (int) $pond->id,
+                'available' => ! isset($conflicts[$pond->id]),
+                'conflict_date' => $conflicts[$pond->id]->service_date ?? null,
+            ])->values(),
+            'meta' => ['date' => $input['date'], 'ferment_days' => self::FERMENT_DAYS],
+        ]);
+    }
+
     /** ปล่อยตะกอนจากบ่อลงลานทราย: empties the pit and starts a drying batch on its bed. */
     public function release(Request $request, int $pond): JsonResponse
     {
@@ -220,6 +248,14 @@ class PondController extends Controller
             ->orderByDesc('released_on')->orderByDesc('created_at')->orderByDesc('id')->first();
         if ($latest->id !== $row->id) {
             throw ValidationException::withMessages(['batch' => ['ยกเลิกได้เฉพาะการปล่อยตะกอนครั้งล่าสุดของบ่อนี้']]);
+        }
+        // Undoing the release would put the refill into the released cycle: two fills in one pit.
+        $refill = DB::table('septic_pumpings')->whereNull('deleted_at')->where('pond_id', $row->pond_id)
+            ->where(fn ($query) => $query->where('service_date', '>', $row->released_on)
+                ->orWhere(fn ($same) => $same->where('service_date', $row->released_on)->where('created_at', '>', $row->created_at)))
+            ->orderBy('service_date')->first();
+        if ($refill) {
+            throw ValidationException::withMessages(['batch' => ['บ่อนี้ถูกใส่สิ่งปฏิกูลใหม่แล้ว (ใส่เมื่อ '.PondOccupancy::thaiDate($refill->service_date).') ต้องย้ายหรือลบรายการสูบนั้นก่อนจึงยกเลิกการปล่อยได้']]);
         }
 
         DB::transaction(function () use ($row) {

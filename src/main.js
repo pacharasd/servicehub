@@ -40,6 +40,7 @@ import {
 import { renderProfileView } from './views/profile.js';
 import { renderAuditLogsView } from './views/auditLogs.js';
 import { loadPonds, pondsPage, bindPondsPage, disposePondScene } from './views/ponds.js';
+import { bindPitPicker } from './views/pondPicker.js';
 import { reportBody } from './reports.js';
 
 const app = document.querySelector('#app');
@@ -575,6 +576,7 @@ function bootstrap() {
     },
     afterRender: () => {
       initCustomSelects();
+      bindPitPicker(document.getElementById('record-form'));
     },
   });
 }

@@ -33,6 +33,7 @@ Route::middleware(['web', 'auth', EnsureActiveAccount::class])->group(function (
     Route::put('/references/{type}/{record}', [ReferenceRecordController::class, 'update'])->name('api.references.update');
     Route::delete('/references/{type}/{record}', [ReferenceRecordController::class, 'destroy'])->name('api.references.destroy');
     Route::get('/ponds', [PondController::class, 'index'])->name('api.ponds.index');
+    Route::get('/ponds/availability', [PondController::class, 'availability'])->name('api.ponds.availability');
     Route::post('/ponds/{pond}/release', [PondController::class, 'release'])->whereNumber('pond')->name('api.ponds.release');
     Route::post('/ponds/batches/{batch}/collect', [PondController::class, 'collect'])->whereNumber('batch')->name('api.ponds.collect');
     Route::delete('/ponds/batches/{batch}', [PondController::class, 'cancel'])->whereNumber('batch')->name('api.ponds.cancel');

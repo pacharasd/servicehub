@@ -17,6 +17,7 @@ import { pageHeading, primaryButton, outlinedButton } from '../utils/layout.js';
 import { showConfirmModal } from '../components/confirmModal.js';
 import { showToast } from '../components/toast.js';
 import { navigate } from '../router.js';
+import { bindPitPicker } from './pondPicker.js';
 import { renderDatePresets } from '../utils/filter.js';
 
 // Module state for activities
@@ -137,8 +138,9 @@ export function fieldInput(field, value = '', error = '', references = activityR
   if (field.type === 'textarea') {
     input = `<textarea ${common} rows="4" maxlength="10000">${esc(value)}</textarea>`;
   } else if (field.type === 'reference') {
+    // The pit list keeps the native select: taken pits show greyed out (see pondPicker.js).
     input = `
-      <select ${common}>
+      <select ${field.name === 'pond_id' ? common.replace('class="field"', 'class="field master-native-select"') : common}>
         <option value="" ${field.required ? 'disabled' : ''} ${!value ? 'selected' : ''}>${field.required ? `เลือก${esc(field.label)}` : `ไม่ระบุ${esc(field.label)}`}</option>
         ${(references[field.reference] || []).filter((item) => item.is_active || String(item.id) === String(value)).map((item) => `
           <option value="${esc(item.id)}" data-code="${esc(item.code || '')}" ${String(value) === String(item.id) ? 'selected' : ''}>
@@ -523,6 +525,7 @@ export async function submitActivity(form) {
     const content = formPage({ module, group, record: existing, errors, values: data, references: activityReferences });
     const mainEl = document.querySelector('#main-content');
     if (mainEl) mainEl.innerHTML = content;
+    bindPitPicker(document.getElementById('record-form'));
     document.querySelector('[aria-invalid="true"]')?.focus();
     return;
   }
@@ -542,6 +545,7 @@ export async function submitActivity(form) {
     const content = formPage({ module, group, record: existing, errors: fieldErrors, values: data, references: activityReferences });
     const mainEl = document.querySelector('#main-content');
     if (mainEl) mainEl.innerHTML = content;
+    bindPitPicker(document.getElementById('record-form'));
     document.querySelector('[aria-invalid="true"]')?.focus();
   }
 }

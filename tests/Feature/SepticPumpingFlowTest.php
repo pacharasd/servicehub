@@ -65,17 +65,20 @@ class SepticPumpingFlowTest extends TestCase
         $this->as($this->viewer)->postJson('/api/activities/septic-pumpings', $this->body())->assertForbidden();
         $this->as($this->viewer)->getJson('/api/ponds')->assertOk();
 
-        // 1. Editor records the first pumping into pit 3 on 1 Oct, and a top-up on 10 Oct.
+        // 1. Editor records the first pumping into pit 3 on 1 Oct. Pit 3 now holds sludge, so the
+        //    10 Oct pumping cannot go there and goes into pit 4 instead.
         $this->as($this->editor);
         $first = $this->postJson('/api/activities/septic-pumpings', $this->body())->assertCreated()->json('data.id');
-        $topUp = $this->postJson('/api/activities/septic-pumpings', $this->body(['service_date' => '2026-10-10', 'volume' => 3.5, 'fee_amount' => 500]))->assertCreated()->json('data.id');
+        $this->postJson('/api/activities/septic-pumpings', $this->body(['service_date' => '2026-10-10', 'volume' => 3.5, 'fee_amount' => 500]))
+            ->assertUnprocessable()->assertJsonValidationErrors('pond_id');
+        $second = $this->postJson('/api/activities/septic-pumpings', $this->body(['service_date' => '2026-10-10', 'volume' => 3.5, 'fee_amount' => 500, 'pond_id' => $this->pond(4)]))->assertCreated()->json('data.id');
 
         $pit = $this->pit(3);
         $this->assertSame('ready', $pit['status']);
         $this->assertSame('2026-10-01', $pit['cycle_start']);
         $this->assertSame('2026-10-29', $pit['ready_on']);
-        $this->assertSame(2, $pit['fills']);
-        $this->assertEquals(15.5, $pit['volume']);
+        $this->assertSame(1, $pit['fills']);
+        $this->assertEquals(12, $pit['volume']);
         // Count keeps running past 28 days: 1 Oct → 2 Dec is day 63, 34 days overdue.
         $this->assertSame(63, $pit['cycle_day']);
         $this->assertSame(34, $pit['days_overdue']);
@@ -89,16 +92,17 @@ class SepticPumpingFlowTest extends TestCase
         $this->assertEquals(12, $list->json('meta.sums.service_users_count'));
         $this->assertSame($this->pond(3), (int) collect($list->json('data'))->firstWhere('id', $first)['pond_id']);
 
-        // 3. Moving the top-up to pit 4 moves its volume and starts pit 4's own cycle.
-        $this->putJson("/api/activities/septic-pumpings/{$topUp}", $this->body(['service_date' => '2026-10-10', 'volume' => 3.5, 'fee_amount' => 500, 'pond_id' => $this->pond(4)]))->assertOk();
-        $this->assertSame(1, $this->pit(3)['fills']);
-        $this->assertEquals(12, $this->pit(3)['volume']);
-        $this->assertSame('2026-10-10', $this->pit(4)['cycle_start']);
-
-        // 4. Deleting that record empties pit 4 again.
-        $this->deleteJson("/api/activities/septic-pumpings/{$topUp}")->assertOk();
+        // 3. The second record cannot move into occupied pit 3, but can move to empty pit 5.
+        $moved = $this->body(['service_date' => '2026-10-10', 'volume' => 3.5, 'fee_amount' => 500]);
+        $this->putJson("/api/activities/septic-pumpings/{$second}", $moved)->assertUnprocessable()->assertJsonValidationErrors('pond_id');
+        $this->putJson("/api/activities/septic-pumpings/{$second}", [...$moved, 'pond_id' => $this->pond(5)])->assertOk();
         $this->assertSame('empty', $this->pit(4)['status']);
-        $this->assertNull($this->pit(4)['cycle_day']);
+        $this->assertSame('2026-10-10', $this->pit(5)['cycle_start']);
+
+        // 4. Deleting that record empties pit 5 again.
+        $this->deleteJson("/api/activities/septic-pumpings/{$second}")->assertOk();
+        $this->assertSame('empty', $this->pit(5)['status']);
+        $this->assertNull($this->pit(5)['cycle_day']);
 
         // 5. Bad input is rejected.
         $this->postJson('/api/activities/septic-pumpings', $this->body(['volume' => -1]))->assertUnprocessable()->assertJsonValidationErrors('volume');

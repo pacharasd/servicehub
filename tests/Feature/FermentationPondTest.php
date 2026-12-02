@@ -61,9 +61,8 @@ class FermentationPondTest extends TestCase
 
     public function test_status_counts_28_days_from_first_fill_of_the_cycle(): void
     {
-        // Pond 5: first fill 20 Nov, topped up 25 Nov -> ready on 18 Dec, 17 days left on 1 Dec.
-        $this->pump('2026-11-20', $this->pond(5), 10);
-        $this->pump('2026-11-25', $this->pond(5), 5.5);
+        // Pond 5: filled 20 Nov -> ready on 18 Dec, 17 days left on 1 Dec.
+        $this->pump('2026-11-20', $this->pond(5), 15.5);
         // Pond 6: filled 1 Oct -> finished 29 Oct.
         $this->pump('2026-10-01', $this->pond(6), 8);
 
@@ -75,7 +74,7 @@ class FermentationPondTest extends TestCase
         $this->assertSame('2026-12-18', $ponds[5]['ready_on']);
         $this->assertSame(17, $ponds[5]['days_left']);
         $this->assertEquals(15.5, $ponds[5]['volume']);
-        $this->assertSame(2, $ponds[5]['fills']);
+        $this->assertSame(1, $ponds[5]['fills']);
 
         $this->assertSame('ready', $ponds[6]['status']);
         $this->assertSame('2026-10-29', $ponds[6]['ready_on']);
@@ -107,14 +106,15 @@ class FermentationPondTest extends TestCase
         $this->assertNull($ponds[1]['days_overdue']);
     }
 
-    public function test_a_fill_after_the_cycle_ends_starts_a_new_cycle(): void
+    public function test_a_finished_pit_takes_no_new_fill_until_it_is_released(): void
     {
         $this->pump('2026-10-01', $this->pond(7), 8);
-        $this->pump('2026-11-15', $this->pond(7), 3);
+        $this->postJson('/api/activities/septic-pumpings', ['service_date' => '2026-11-15', 'service_users_count' => 5, 'volume' => 3, 'fee_amount' => 1000, 'pond_id' => $this->pond(7)])
+            ->assertUnprocessable()->assertJsonValidationErrors('pond_id');
 
         $pond = collect($this->getJson('/api/ponds')->json('data'))->firstWhere('number', 7);
-        $this->assertSame('2026-11-15', $pond['cycle_start']);
-        $this->assertEquals(3, $pond['volume']);
+        $this->assertSame('2026-10-01', $pond['cycle_start']);
+        $this->assertEquals(8, $pond['volume']);
         $this->assertSame(1, $pond['fills']);
     }
 
