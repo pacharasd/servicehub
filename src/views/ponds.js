@@ -8,7 +8,6 @@
  */
 import { apiRequest, apiPondsUrl, can } from '../api.js';
 import { showToast } from '../components/toast.js';
-import { navigate } from '../router.js';
 import { showConfirmModal } from '../components/confirmModal.js';
 import { esc, number, thaiDate } from '../utils/format.js';
 import { icon } from '../utils/icons.js';
@@ -103,18 +102,6 @@ export function pondDetail(pond) {
     ${bedSection(pond)}`;
 }
 
-/** Query string that opens the septic-treatment form filled from a collected drying batch. */
-export function treatmentPrefill(batch, pond) {
-  if (!batch) return '';
-  return new URLSearchParams({
-    service_date: String(batch.released_on || ''),
-    end_date: String(batch.collected_on || ''),
-    treated_volume: String(Number(batch.released_volume ?? '') || ''),
-    sludge_quantity: String(Number(batch.dried_weight ?? '') || ''),
-    from_pond: pond?.name || '',
-  }).toString();
-}
-
 const field = (label, input) => `<label class="block text-xs font-bold text-ink">${label}${input}</label>`;
 
 /** ลานทรายตากตะกอน: drying-day count, plus release (ปล่อยตะกอน) and collect (เก็บตะกอนแห้ง) forms for editors. */
@@ -139,9 +126,7 @@ export function bedSection(pond) {
               ${field('วันที่เก็บ', `<input class="field mt-1" type="date" name="collected_on" value="${esc(today)}" min="${esc(bed.released_on)}" max="${esc(today)}" required>`)}
               ${field('น้ำหนักตะกอนแห้ง (กก.)', '<input class="field mt-1" type="number" name="dried_weight" min="0" step="0.001" inputmode="decimal" required>')}
               ${errorBox}
-              <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark">บันทึกการเก็บตะกอนแห้ง</button>
-              <p class="text-[11px] text-muted">บันทึกแล้วจะเปิดหน้าเพิ่มข้อมูล "การบำบัดสิ่งปฏิกูล" ให้ โดยกรอกวันที่และปริมาณไว้แล้ว</p>
-            </form>
+              <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark">บันทึกการเก็บตะกอนแห้ง</button>            </form>
           </details>` : ''}
         ${cancelButton}
       </section>`;
@@ -291,10 +276,6 @@ export function bindPondsPage(root = document) {
     try {
       const result = await apiRequest(url, { method: 'POST', body });
       showToast(result?.message || (kind === 'release' ? 'บันทึกการปล่อยตะกอนแล้ว' : 'บันทึกการเก็บตะกอนแห้งแล้ว'));
-      if (kind === 'collect' && can('septic-treatments.create')) {
-        navigate(`#/module/septic-treatments/new?${treatmentPrefill(result?.data, state.ponds.find(item => item.bed?.batch_id === Number(form.dataset.batchId)))}`);
-        return;
-      }
       await loadPonds();
       root.innerHTML = pondsPage();
       bindPondsPage(root);

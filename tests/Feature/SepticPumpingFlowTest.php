@@ -138,11 +138,11 @@ class SepticPumpingFlowTest extends TestCase
         $this->assertSame(1, $bed['last_drying_days']);
         $this->assertEquals(412.5, $bed['last_dried_weight']);
 
-        // 9. The prefilled septic-treatment form saves once staff add the two fields the
-        //    batch cannot know (fertilizer remaining, microbial note).
-        $prefill = ['service_date' => '2026-12-01', 'end_date' => '2026-12-02', 'treated_volume' => 12, 'sludge_quantity' => 412.5];
-        $this->postJson('/api/activities/septic-treatments', $prefill)->assertUnprocessable()->assertJsonValidationErrors(['fertilizer_remaining', 'microbial_note']);
-        $this->postJson('/api/activities/septic-treatments', [...$prefill, 'fertilizer_remaining' => 400, 'microbial_note' => 'EM 20 ลิตร'])->assertCreated();
+        // 9. Staff then record the septic treatment themselves; it needs all fields, including
+        //    fertilizer remaining and the microbial note.
+        $treatment = ['service_date' => '2026-12-01', 'end_date' => '2026-12-02', 'treated_volume' => 12, 'sludge_quantity' => 412.5];
+        $this->postJson('/api/activities/septic-treatments', $treatment)->assertUnprocessable()->assertJsonValidationErrors(['fertilizer_remaining', 'microbial_note']);
+        $this->postJson('/api/activities/septic-treatments', [...$treatment, 'fertilizer_remaining' => 400, 'microbial_note' => 'EM 20 ลิตร'])->assertCreated();
         $this->getJson('/api/activities/septic-treatments')->assertOk()->assertJsonPath('meta.total', 1);
 
         // 10. Reports and dashboard include the pumping work.

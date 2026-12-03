@@ -126,23 +126,15 @@ test('2D map labels drying beds and the summary counts them', () => {
   assert.match(doc.querySelector('[aria-label="สรุปสถานะบ่อ"]').textContent.replace(/\s+/g, ' '), /ลานทรายที่กำลังตาก\s*1 ลาน/);
 });
 
-test('collecting dried sludge opens a septic-treatment form filled from the batch', async () => {
-  const { treatmentPrefill } = await import('../../src/views/ponds.js');
-  const { formPage } = await import('../../src/views/activities.js');
-  const { modules, groups } = await import('../../src/data.js');
-  const query = new URLSearchParams(treatmentPrefill({ released_on: '2026-11-10', collected_on: '2026-11-28', released_volume: '8.000', dried_weight: '412.500' }, { name: 'บ่อ 11' }));
-  assert.deepEqual(Object.fromEntries(query), { service_date: '2026-11-10', end_date: '2026-11-28', treated_volume: '8', sludge_quantity: '412.5', from_pond: 'บ่อ 11' });
-
+test('collecting dried sludge stays on the pit map: no link to the septic-treatment form', async () => {
+  const pondsModule = await import('../../src/views/ponds.js');
+  assert.equal(pondsModule.treatmentPrefill, undefined);
   window.serviceHubUser = { roles: ['super-admin'], permissions: [] };
-  const module = modules.find(m => m.id === 'septic-treatments');
-  const values = Object.fromEntries(query); delete values.from_pond;
-  const doc = new JSDOM(formPage({ module, group: groups.find(g => g.id === module.group), values, notice: 'ข้อมูลจากการเก็บตะกอนแห้งของบ่อ 11' })).window.document;
-  assert.equal(doc.querySelector('[name="service_date"]').value, '2026-11-10');
-  assert.equal(doc.querySelector('[name="end_date"]').value, '2026-11-28');
-  assert.equal(doc.querySelector('[name="treated_volume"]').value, '8');
-  assert.equal(doc.querySelector('[name="sludge_quantity"]').value, '412.5');
-  assert.equal(doc.querySelector('[name="fertilizer_remaining"]').value, '');
-  assert.match(doc.querySelector('[role="status"]').textContent, /บ่อ 11/);
+  const drying = { ...ponds[4], status: 'empty', bed: { status: 'drying', batch_id: 9, released_on: '2026-11-24', released_volume: 11.5, drying_days: 7 } };
+  const form = new JSDOM(pondsModule.bedSection(drying)).window.document.querySelector('form[data-pond-form="collect"]');
+  assert.ok(form);
+  assert.doesNotMatch(form.textContent, /การบำบัดสิ่งปฏิกูล/);
+  window.serviceHubUser = { roles: ['viewer'], permissions: ['fermentation-ponds.view'] };
 });
 
 test('editors can cancel the latest release from the pit card; viewers cannot', async () => {

@@ -256,3 +256,16 @@ test('formPage defaults service_date to today for new records and preserves exis
   });
   assert.match(editHtml, /name="service_date"[^>]*value="2026-09-15"/);
 });
+
+test('a new record form ignores values in the URL: staff fill it in themselves', async () => {
+  setEnvironment(() => jsonResponse({ data: [], meta: { last_page: 1 } }));
+  const html = await renderActivitiesView({
+    parts: ['module', 'septic-treatments', 'new'],
+    params: new URLSearchParams('service_date=2026-11-10&end_date=2026-11-28&treated_volume=8&sludge_quantity=412.5&from_pond=%E0%B8%9A%E0%B9%88%E0%B8%AD%2011'),
+    isCurrent: () => true,
+  });
+  assert.doesNotMatch(html, /2026-11-28|412\.5/);
+  assert.doesNotMatch(html, /value="8"/);
+  assert.doesNotMatch(html, /ข้อมูลจากการเก็บตะกอนแห้ง/);
+  assert.doesNotMatch(html, /role="status"/);
+});

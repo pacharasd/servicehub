@@ -439,7 +439,7 @@ export function detailPage({ module, group, record, references = activityReferen
   `;
 }
 
-export function formPage({ module, group, record = null, errors = {}, values = null, references = activityReferences, notice = '' }) {
+export function formPage({ module, group, record = null, errors = {}, values = null, references = activityReferences }) {
   const editing = Boolean(record);
   const data = { ...(values || formDraft || record || {}) };
   const formFields = [...module.fields];
@@ -457,7 +457,6 @@ export function formPage({ module, group, record = null, errors = {}, values = n
 
   return `
     ${pageHeading(group?.label || '', title, editing ? 'ตรวจสอบและแก้ไขรายละเอียดรายการนี้' : 'กรอกข้อมูลการดำเนินงานให้ครบตามช่องที่กำหนด', '', stopCode(module.id), headingMeta(module, group))}
-    ${notice ? `<div role="status" class="mb-5 rounded-md border border-[#C9A04A] bg-[#FBF3DF] px-4 py-3 text-sm text-ink">${esc(notice)}</div>` : ''}
     <section class="panel-shadow w-full max-w-full min-w-0 rounded-2xl border border-line bg-white">
       <div class="border-b border-line px-5 py-5 sm:px-7">
         <h2 class="font-bold">รายละเอียดการดำเนินงาน</h2>
@@ -577,16 +576,7 @@ export async function renderActivitiesView(ctx) {
       return `<div class="p-8 text-center text-red-600">ไม่มีสิทธิ์สร้างข้อมูลในหมวดนี้</div>`;
     }
     await loadActivityReferences(module);
-    // A new record can arrive pre-filled from the URL (e.g. after collecting dried sludge on
-    // the pit map, the septic-treatment form opens with the batch's dates and amounts).
-    const prefill = {};
-    for (const field of [{ name: 'service_date' }, ...module.fields]) {
-      const value = ctx.params.get(field.name);
-      if (value !== null && value !== '') prefill[field.name] = value;
-    }
-    const fromPond = ctx.params.get('from_pond');
-    const notice = fromPond ? `ข้อมูลจากการเก็บตะกอนแห้งของ${fromPond} ตรวจสอบและกรอกช่องที่เหลือ แล้วกดบันทึก` : '';
-    return formPage({ module, group, record: null, values: Object.keys(prefill).length ? prefill : null, notice, references: activityReferences });
+    return formPage({ module, group, record: null, references: activityReferences });
   }
 
   const recordId = decodeURIComponent(ctx.parts[2] || '');
