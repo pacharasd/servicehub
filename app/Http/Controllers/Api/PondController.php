@@ -118,7 +118,8 @@ class PondController extends Controller
                 'drying_days' => $open ? max(0, $days($open->released_on, $today)) : null,
                 'last_collected_on' => $lastCollected?->collected_on,
                 'last_drying_days' => $lastCollected ? $days($lastCollected->released_on, $lastCollected->collected_on) : null,
-                'last_dried_weight' => $lastCollected ? (float) $lastCollected->dried_weight : null,
+                // Collecting no longer asks for a weight; older records may still carry one.
+                'last_dried_weight' => $lastCollected?->dried_weight !== null ? (float) $lastCollected->dried_weight : null,
                 // The only release that may be cancelled: this pit's most recent one.
                 'last_batch_id' => $lastRelease?->id,
             ],
@@ -207,7 +208,7 @@ class PondController extends Controller
         return response()->json(['data' => (array) DB::table('sludge_drying_batches')->find($id), 'message' => 'บันทึกการปล่อยตะกอนลงลานทรายแล้ว'], 201);
     }
 
-    /** เก็บตะกอนแห้ง: closes the drying batch and frees the sand bed. */
+    /** เก็บตะกอนแห้ง: closes the drying batch and frees the sand bed. Only the date is recorded. */
     public function collect(Request $request, int $batch): JsonResponse
     {
         abort_unless($request->user()->can('fermentation-ponds.update'), 403);
@@ -219,7 +220,6 @@ class PondController extends Controller
 
         $validated = $request->validate([
             'collected_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$row->released_on, 'before_or_equal:'.$this->today()->toDateString()],
-            'dried_weight' => ['required', 'numeric', 'min:0', 'max:99999999999.999', 'decimal:0,3'],
         ], [
             'collected_on.after_or_equal' => 'วันที่เก็บต้องไม่ก่อนวันที่ปล่อยตะกอน',
             'collected_on.before_or_equal' => 'วันที่เก็บต้องไม่เกินวันนี้',
@@ -228,7 +228,6 @@ class PondController extends Controller
         DB::transaction(function () use ($request, $row, $validated) {
             DB::table('sludge_drying_batches')->where('id', $row->id)->update([
                 'collected_on' => $validated['collected_on'],
-                'dried_weight' => $validated['dried_weight'],
                 'updated_by' => $request->user()->id,
                 'updated_at' => now(),
             ]);

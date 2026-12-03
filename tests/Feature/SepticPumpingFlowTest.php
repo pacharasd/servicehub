@@ -130,13 +130,13 @@ class SepticPumpingFlowTest extends TestCase
         $this->assertSame('drying', $pit['bed']['status']);
 
         // 8. Collect the dried sludge: bed frees up and keeps the history.
-        $this->postJson("/api/ponds/batches/{$batch}/collect", ['collected_on' => '2026-11-30', 'dried_weight' => 400])->assertUnprocessable();
-        $this->postJson("/api/ponds/batches/{$batch}/collect", ['collected_on' => '2026-12-02', 'dried_weight' => 412.5])->assertOk();
+        $this->postJson("/api/ponds/batches/{$batch}/collect", ['collected_on' => '2026-11-30'])->assertUnprocessable();
+        $this->postJson("/api/ponds/batches/{$batch}/collect", ['collected_on' => '2026-12-02'])->assertOk();
         $bed = $this->pit(3)['bed'];
         $this->assertSame('empty', $bed['status']);
         $this->assertSame('2026-12-02', $bed['last_collected_on']);
         $this->assertSame(1, $bed['last_drying_days']);
-        $this->assertEquals(412.5, $bed['last_dried_weight']);
+        $this->assertNull($bed['last_dried_weight']);
 
         // 9. Staff then record the septic treatment themselves; it needs all fields, including
         //    fertilizer remaining and the microbial note.

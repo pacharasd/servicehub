@@ -99,7 +99,7 @@ test('sand bed shows drying days, and editors get release / collect forms', asyn
   const collect = doc.querySelector('form[data-pond-form="collect"]');
   assert.equal(collect.dataset.batchId, '9');
   assert.ok(collect.querySelector('input[name="collected_on"][min="2026-11-24"]'));
-  assert.ok(collect.querySelector('input[name="dried_weight"][required]'));
+  assert.equal(collect.querySelector('[name="dried_weight"]'), null); // collecting asks only for the date
   assert.equal(doc.querySelector('form[data-pond-form="release"]'), null);
 
   const ready = { ...ponds[5], bed: { status: 'empty', last_collected_on: '2026-11-01', last_drying_days: 18, last_dried_weight: 412.5 } };
@@ -107,7 +107,9 @@ test('sand bed shows drying days, and editors get release / collect forms', asyn
   const release = doc.querySelector('form[data-pond-form="release"]');
   assert.equal(release.dataset.pondId, '106');
   assert.equal(release.querySelector('input[name="released_volume"]').value, '8');
-  assert.match(doc.body.textContent, /ตาก 18 วัน/);
+  assert.match(doc.body.textContent, /ตาก 18 วัน · 412.5 กก./); // an older record that has a weight still shows it
+  const noWeight = { ...ready, bed: { ...ready.bed, last_dried_weight: null } };
+  assert.match(new JSDOM(bedSection(noWeight)).window.document.body.textContent, /(ตาก 18 วัน)/);
 
   // Empty pit: nothing to release. Viewer: no forms at all.
   assert.equal(new JSDOM(bedSection({ ...ponds[0], bed: { status: 'empty' } })).window.document.querySelector('form'), null);

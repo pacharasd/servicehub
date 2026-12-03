@@ -101,20 +101,19 @@ class SludgeDryingTest extends TestCase
         $this->pump('2026-10-01', $this->pond(11), 8);
         $batch = $this->postJson("/api/ponds/{$this->pond(11)}/release", ['released_on' => '2026-11-10', 'released_volume' => 8])->json('data');
 
-        $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-09', 'dried_weight' => 300])
+        $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-09'])
             ->assertUnprocessable()->assertJsonValidationErrors('collected_on');
-        $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-28'])
-            ->assertUnprocessable()->assertJsonValidationErrors('dried_weight');
+        // Only the date is recorded: no weight is asked for (one sent anyway is ignored).
         $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-28', 'dried_weight' => 412.5])->assertOk();
-        $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-29', 'dried_weight' => 1])
+        $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-29'])
             ->assertUnprocessable()->assertJsonValidationErrors('batch');
 
         $pond = $this->pondStatus(11);
         $this->assertSame('empty', $pond['bed']['status']);
         $this->assertSame('2026-11-28', $pond['bed']['last_collected_on']);
         $this->assertSame(18, $pond['bed']['last_drying_days']);
-        $this->assertEquals(412.5, $pond['bed']['last_dried_weight']);
-        $this->assertDatabaseHas('sludge_drying_batches', ['id' => $batch['id'], 'collected_on' => '2026-11-28', 'dried_weight' => 412.5]);
+        $this->assertNull($pond['bed']['last_dried_weight']);
+        $this->assertDatabaseHas('sludge_drying_batches', ['id' => $batch['id'], 'collected_on' => '2026-11-28', 'dried_weight' => null]);
     }
 
     public function test_viewer_can_read_but_not_release_or_collect(): void
@@ -127,7 +126,7 @@ class SludgeDryingTest extends TestCase
         $this->withSession(['auth_version' => 0])->actingAs($viewer);
         $this->getJson('/api/ponds')->assertOk();
         $this->postJson("/api/ponds/{$this->pond(12)}/release", ['released_on' => '2026-11-30', 'released_volume' => 1])->assertForbidden();
-        $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-30', 'dried_weight' => 1])->assertForbidden();
+        $this->postJson("/api/ponds/batches/{$batch['id']}/collect", ['collected_on' => '2026-11-30'])->assertForbidden();
     }
     public function test_list_api_keeps_pond_id_and_adds_the_pit_name(): void
     {
@@ -153,7 +152,7 @@ class SludgeDryingTest extends TestCase
     {
         $this->pump('2026-11-01', $this->pond(13), 6);
         $first = $this->postJson("/api/ponds/{$this->pond(13)}/release", ['released_on' => '2026-11-10', 'released_volume' => 6])->json('data');
-        $this->postJson("/api/ponds/batches/{$first['id']}/collect", ['collected_on' => '2026-11-20', 'dried_weight' => 100])->assertOk();
+        $this->postJson("/api/ponds/batches/{$first['id']}/collect", ['collected_on' => '2026-11-20'])->assertOk();
         $this->pump('2026-11-25', $this->pond(13), 3);
         $second = $this->postJson("/api/ponds/{$this->pond(13)}/release", ['released_on' => '2026-11-28', 'released_volume' => 3])->json('data');
         $this->assertSame($second['id'], $this->pondStatus(13)['bed']['last_batch_id']);

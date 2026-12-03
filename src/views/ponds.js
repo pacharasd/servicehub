@@ -124,7 +124,6 @@ export function bedSection(pond) {
             <summary class="pond-action-toggle">เก็บตะกอนแห้ง</summary>
             <form class="mt-3 space-y-3" data-pond-form="collect" data-batch-id="${esc(String(bed.batch_id))}" novalidate>
               ${field('วันที่เก็บ', `<input class="field mt-1" type="date" name="collected_on" value="${esc(today)}" min="${esc(bed.released_on)}" max="${esc(today)}" required>`)}
-              ${field('น้ำหนักตะกอนแห้ง (กก.)', '<input class="field mt-1" type="number" name="dried_weight" min="0" step="0.001" inputmode="decimal" required>')}
               ${errorBox}
               <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark">บันทึกการเก็บตะกอนแห้ง</button>            </form>
           </details>` : ''}
@@ -132,7 +131,7 @@ export function bedSection(pond) {
       </section>`;
   }
   const last = bed.last_collected_on
-    ? ` · เก็บล่าสุด ${thaiDate(bed.last_collected_on)} (ตาก ${number(bed.last_drying_days)} วัน · ${number(bed.last_dried_weight)} กก.)`
+    ? ` · เก็บล่าสุด ${thaiDate(bed.last_collected_on)} (ตาก ${number(bed.last_drying_days)} วัน${bed.last_dried_weight != null ? ` · ${number(bed.last_dried_weight)} กก.` : ''})`
     : '';
   return `
     <section class="pond-bed mt-4 border-t border-line pt-3" aria-label="ลานทรายตากตะกอน">
