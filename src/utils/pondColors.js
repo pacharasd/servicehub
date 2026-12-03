@@ -67,14 +67,22 @@ export function textOn(hex) {
 }
 
 /** Running day count of a finished pit ("วันที่ 63 เกินกำหนด 35 วัน"); empty when the server sent none. */
+/**
+ * Days fermented so far: 0 on the day of the fill, 18 on the 19th day of the cycle, and on
+ * past 28 until the sludge is released. Null for an empty pit.
+ */
+export function daysElapsed(pond, fermentDays = FERMENT_DAYS) {
+  if (!pond || pond.status === 'empty') return null;
+  if (pond.cycle_day) return Math.max(0, Number(pond.cycle_day) - 1);
+  return pond.status === 'ready' ? fermentDays : daysFermented(pond, fermentDays);
+}
+
 export const overdueText = pond => pond?.status === 'ready' && pond.cycle_day
-  ? `วันที่ ${pond.cycle_day}${pond.days_overdue ? ` เกินกำหนด ${pond.days_overdue} วัน` : ''}`
+  ? `หมักแล้ว ${daysElapsed(pond)} วัน${pond.days_overdue ? ` เกินกำหนด ${pond.days_overdue} วัน` : ''}`
   : '';
 
-/** Second line of a pit's 3D plate: days left while fermenting, the running day count once finished. */
-export const plateLine = pond => pond.status === 'fermenting'
-  ? `${pond.days_left} วัน`
-  : pond.status === 'ready' ? (pond.cycle_day ? `${pond.cycle_day} วัน` : 'ครบ') : 'ว่าง';
+/** Second line of a pit's 3D plate: days fermented so far (fermenting or finished), or ว่าง. */
+export const plateLine = pond => (pond.status === 'empty' || !pond.status ? 'ว่าง' : `${daysElapsed(pond)} วัน`);
 
 /** CSS gradient of the fermenting scale, for the legend. */
 export const FERMENT_GRADIENT = `linear-gradient(90deg, ${STOPS.map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ')})`;

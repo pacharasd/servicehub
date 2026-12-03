@@ -25,8 +25,8 @@ test('the pit field stays a native select so blocked pits show greyed out', () =
 
 test('labels say why a pit is blocked on the chosen date', () => {
   assert.equal(pitOptionLabel('บ่อ 1', { available: true }, '2026-12-02'), 'บ่อ 1');
-  assert.equal(pitOptionLabel('บ่อ 5', { available: false, conflict_date: '2026-11-20' }, '2026-12-02'), 'บ่อ 5 · กำลังหมัก วันที่ 13');
-  assert.equal(pitOptionLabel('บ่อ 6', { available: false, conflict_date: '2026-10-01' }, '2026-12-02'), 'บ่อ 6 · หมักครบ วันที่ 63');
+  assert.equal(pitOptionLabel('บ่อ 5', { available: false, conflict_date: '2026-11-20' }, '2026-12-02'), 'บ่อ 5 · กำลังหมัก 12 วัน');
+  assert.equal(pitOptionLabel('บ่อ 6', { available: false, conflict_date: '2026-10-01' }, '2026-12-02'), 'บ่อ 6 · หมักครบแล้ว 62 วัน');
   assert.match(pitOptionLabel('บ่อ 6', { available: false, conflict_date: '2026-12-10' }, '2026-12-02'), /^บ่อ 6 · มีรายการใส่ 10 ธ\.ค\. 2569$/);
 });
 
@@ -37,8 +37,8 @@ test('occupied pits are disabled, free pits stay selectable, labels refresh on a
   const option = id => select.querySelector(`option[value="${id}"]`);
   assert.equal(option(1).disabled, false);
   assert.equal(option(5).disabled, true);
-  assert.equal(option(5).textContent, 'บ่อ 5 · กำลังหมัก วันที่ 13');
-  assert.equal(option(6).textContent, 'บ่อ 6 · หมักครบ วันที่ 63');
+  assert.equal(option(5).textContent, 'บ่อ 5 · กำลังหมัก 12 วัน');
+  assert.equal(option(6).textContent, 'บ่อ 6 · หมักครบแล้ว 62 วัน');
   assert.match(select.parentElement.querySelector('[data-pit-note]').textContent, /ปล่อยลงลานทราย/);
 
   // A later date with pit 5 released: it is free again and its plain name comes back.

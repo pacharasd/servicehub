@@ -81,12 +81,12 @@ test('water colour is graded by days fermented, readable on every day, ochre whe
   assert.ok(contrast(READY_COLOR, textOn(READY_COLOR)) >= 4.5);
 });
 
-test('fermenting tiles and badge carry the graded colour and the cycle day', () => {
+test('fermenting tiles and badge carry the graded colour and the days fermented so far', () => {
   const doc = new JSDOM(pondsPage({ ponds, meta: { ferment_days: 28 }, selected: 105 })).window.document;
   const tile = doc.querySelector('[data-pond-id="105"]');
   assert.match(tile.getAttribute('style'), /background-color:#[0-9A-F]{6}/);
   assert.equal(doc.querySelector('[data-pond-id="101"]').getAttribute('style'), null);
-  assert.match(doc.querySelector('#pond-detail .pond-badge').textContent, /กำลังหมัก วันที่ 12/);
+  assert.match(doc.querySelector('#pond-detail .pond-badge').textContent, /กำลังหมัก 11 วัน/);
   assert.ok(doc.querySelector('.pond-scale'));
 });
 
@@ -149,23 +149,27 @@ test('editors can cancel the latest release from the pit card; viewers cannot', 
   assert.equal(new JSDOM(bedSection(drying)).window.document.querySelector('[data-action="cancel-release"]'), null);
 });
 
-test('a finished pit keeps counting days past 28 on the card, tile and badge', async () => {
+test('a finished pit keeps counting days fermented past 28 on the card, tile and badge', async () => {
   const { pondsPage, pondDetail } = await import('../../src/views/ponds.js');
   const overdue = ponds.map(p => p.number === 6 ? { ...p, cycle_day: 63, days_overdue: 34 } : p.number === 5 ? { ...p, cycle_day: 12, days_overdue: 0 } : p);
   const doc = new JSDOM(pondsPage({ ponds: overdue, meta: { ferment_days: 28 }, selected: 106 })).window.document;
   const card = doc.querySelector('#pond-detail').textContent.replace(/\s+/g, ' ');
-  assert.match(doc.querySelector('#pond-detail .pond-badge').textContent, /หมักครบ 28 วัน · วันที่ 63/);
-  assert.match(card, /63 วันที่หมักแล้ว/);
+  assert.match(doc.querySelector('#pond-detail .pond-badge').textContent, /หมักครบ 28 วัน · หมักแล้ว 62 วัน/);
+  assert.match(card, /62 วันที่หมักแล้ว/);
   assert.match(card, /เกินกำหนด 34 วัน/);
   const tile = doc.querySelector('button[data-pond-id="106"]');
-  assert.match(tile.textContent.replace(/\s+/g, ' '), /หมัก 63 วัน/);
-  assert.match(tile.getAttribute('aria-label'), /วันที่ 63 เกินกำหนด 34 วัน/);
-  assert.match(pondDetail(overdue[4]), /วันที่ 12/);
+  assert.match(tile.textContent.replace(/\s+/g, ' '), /หมัก 62 วัน/);
+  assert.match(tile.getAttribute('aria-label'), /หมักแล้ว 62 วัน เกินกำหนด 34 วัน/);
+  assert.match(pondDetail(overdue[4]), /กำลังหมัก 11 วัน/);
 });
 
-test('3D plate line shows the running day count for a finished pit', async () => {
-  const { plateLine } = await import('../../src/utils/pondColors.js');
-  assert.equal(plateLine({ status: 'ready', days_left: 0, cycle_day: 63 }), '63 วัน');
-  assert.equal(plateLine({ status: 'fermenting', days_left: 6 }), '6 วัน');
+test('3D plate line counts days fermented so far (the fill day is day 0), for every status', async () => {
+  const { plateLine, daysElapsed } = await import('../../src/utils/pondColors.js');
+  // Filled 15 Nov, today 3 Dec: 18 days have passed (cycle_day 19, 10 days left).
+  assert.equal(plateLine({ status: 'fermenting', days_left: 10, cycle_day: 19 }), '18 วัน');
+  assert.equal(plateLine({ status: 'fermenting', days_left: 28, cycle_day: 1 }), '0 วัน');
+  assert.equal(plateLine({ status: 'fermenting', days_left: 6 }), '22 วัน');
+  assert.equal(plateLine({ status: 'ready', days_left: 0, cycle_day: 63 }), '62 วัน');
+  assert.equal(daysElapsed({ status: 'empty' }), null);
   assert.equal(plateLine({ status: 'empty' }), 'ว่าง');
 });

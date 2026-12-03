@@ -15,8 +15,8 @@ export function pitOptionLabel(name, item, date, fermentDays = 28) {
   if (!item || item.available || !item.conflict_date) return name;
   const filled = item.conflict_date;
   if (filled > date) return `${name} · มีรายการใส่ ${thaiDate(filled)}`;
-  const day = dayDiff(filled, date) + 1;
-  return `${name} · ${day > fermentDays ? 'หมักครบ' : 'กำลังหมัก'} วันที่ ${day}`;
+  const days = dayDiff(filled, date); // days fermented by `date`: 0 on the fill day
+  return `${name} · ${days >= fermentDays ? 'หมักครบแล้ว' : 'กำลังหมัก'} ${days} วัน`;
 }
 
 /** Disable taken pits, relabel every option, and clear a chosen pit that is taken on `date`. */
