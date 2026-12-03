@@ -234,9 +234,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   yard.pits.forEach((pit, index) => {
     const { pond } = pit;
     const fillColor = pondWaterColor(pond) || EMPTY_COLOR;
-    // Drying days only on a pit that holds sludge; an empty pit's plate just says it is empty.
-    const drying = pond.bed?.status === 'drying' && pond.status !== 'empty' ? `<i>ตาก ${escapeHtml(pond.bed.drying_days)} วัน</i>` : '';
-    const plate = label(`pond-plate pond-plate-${escapeHtml(pond.status)}`, `<b>${escapeHtml(pond.number)}</b><span>${escapeHtml(plateLine(pond))}</span>${drying}`, yard.plateAnchor(pit));
+    const plate = label(`pond-plate pond-plate-${escapeHtml(pond.status)}`, `<b>${escapeHtml(pond.number)}</b><span>${escapeHtml(plateLine(pond))}</span>`, yard.plateAnchor(pit));
     plate.element.style.backgroundColor = fillColor;
     plate.element.style.color = textOn(fillColor);
     // Plates sit in the corridor between the rows, clear of the sand beds outside:
@@ -248,6 +246,10 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     plate.element.addEventListener('pointerleave', () => setHover(null));
     plate.element.addEventListener('click', () => { api.select(pond.id); onSelect(pond.id); });
     plates.set(index, plate);
+    // A bed with sludge drying on it shows how many days it has been drying, on the bed itself.
+    if (pond.bed?.status === 'drying') {
+      label('pond-bed-chip', `<span class="pond-bed-chip-word">ตาก</span> <b>${escapeHtml(pond.bed.drying_days)}</b> <span class="pond-bed-chip-word">วัน</span>`, yard.bedAnchor(pit));
+    }
   });
   for (const row of [1, 2]) {
     const rowPits = yard.pits.filter(pit => pit.row === row);
@@ -391,7 +393,9 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   let keepAliveUntil = 0;
   let tween = null;
   let compact = false;
+  let tight = false;
   const COMPACT_BELOW = 62; // px between neighbouring pits
+  const TIGHT_BELOW = 84; // below this the bed chips drop the word "ตาก" to stay within their beds
   const spacingA = new THREE.Vector3();
   const spacingB = new THREE.Vector3();
   const pitSpacingOnScreen = () => {
@@ -424,6 +428,10 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     if ((spacing < COMPACT_BELOW) !== compact) {
       compact = spacing < COMPACT_BELOW;
       labels.domElement.classList.toggle('is-compact', compact);
+    }
+    if ((spacing < TIGHT_BELOW) !== tight) {
+      tight = spacing < TIGHT_BELOW;
+      labels.domElement.classList.toggle('is-tight', tight);
     }
     if (composer) composer.render(); else renderer.render(scene, camera);
     labels.render(scene, camera);

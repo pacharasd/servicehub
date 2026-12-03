@@ -288,5 +288,7 @@ export function buildPits(kit, ponds, positions) {
     setSelected(index) { state.selected = index; paint(); },
     /** Where a pit's number plate is pinned: the coping on the corridor side (the sand bed stays clear). */
     plateAnchor: ({ x, z, side }) => new THREE.Vector3(x, RIM_Y, z + side * PIT / 2),
+    /** Centre of a pit's sand drying bed, just above the sand. */
+    bedAnchor: pit => new THREE.Vector3(pit.x, Y0 + 0.3, bedZ(pit)),
   };
 }
