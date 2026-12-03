@@ -442,9 +442,6 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
 .pond-bed-chip { font-size: 11px; padding: 2px 7px; }
 @media (max-width: 639px) { .pond-stage .pond-scene { aspect-ratio: auto; height: 560px; } }
 
-/* Locked camera: the canvas is a picture to click, not to drag. */
-.pond-scene .pond-canvas, .pond-scene .pond-canvas:active { cursor: default; touch-action: pan-y; }
-.pond-scene { touch-action: pan-y; }
 
 /* Site-plan look from the reference image: dark slate plates, white row chips. */
 .pond-plate { min-width: 46px; padding: 4px 8px 5px; border-width: 2px; border-radius: 6px; box-shadow: 0 3px 8px rgb(15 25 30 / .35); }
@@ -457,3 +454,33 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;chars
   .pond-plate { min-width: 24px; padding: 1px 4px; border-width: 1px; }
   .pond-plate b { font-size: 12px; }
 }
+
+/* 3D site model (pondScene.js): taller stage for the isometric view, orbit cursor,
+   plates in the legend colours (fill set inline), facility labels, wheel hint. */
+.pond-stage .pond-scene { aspect-ratio: 16 / 7; max-height: 76vh; background: #E7ECEA; touch-action: auto; }
+.pond-scene .pond-canvas { cursor: grab; }
+.pond-scene .pond-canvas:active { cursor: grabbing; }
+.pond-zoom > button { min-width: 44px; font-weight: 700; }
+.pond-zoom > button:last-child { font-weight: 400; }
+.pond-plate { min-width: 40px; padding: 3px 7px 4px; border: 2px solid rgb(255 255 255 / .95); box-shadow: 0 3px 10px rgb(15 25 30 / .32); }
+.pond-plate b { font-size: 15px; }
+.pond-plate span { font-size: 11px; }
+.pond-plate-empty { border-color: #8C9690; }
+.pond-plate.is-selected { outline: 3px solid #D9B45A; outline-offset: 1px; border-color: #FFFFFF; }
+.pond-labels.is-low-angle .pond-plate:not(.is-hover):not(.is-selected), .pond-labels.is-low-angle .pond-bed-chip { opacity: 0; pointer-events: none; }
+.pond-site-label { padding: 2px 8px; border-radius: 4px; background: rgb(27 43 39 / .78); color: #FFFFFF; font-size: 11px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.pond-scene-hint { position: absolute; left: 50%; bottom: 16px; z-index: 2; transform: translateX(-50%); padding: 6px 12px; border-radius: 4px; background: rgb(10 42 37 / .86); color: #FFFFFF; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+.pond-scene-hint.is-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pond-scene-hint { transition: none; } }
+@media (max-width: 639px) {
+  .pond-stage .pond-scene { aspect-ratio: auto; height: 560px; }
+  .pond-site-label, .pond-row-label { display: none; }
+  .pond-plate { min-width: 24px; padding: 1px 4px; border-width: 1px; }
+  .pond-plate b { font-size: 12px; }
+}
+/* Far away the plates show just the pit number (colour still carries the status). */
+.pond-labels.is-compact .pond-plate { min-width: 26px; padding: 2px 5px; border-width: 1.5px; border-radius: 5px; }
+.pond-labels.is-compact .pond-plate b { font-size: 12px; }
+.pond-labels.is-compact .pond-plate span, .pond-labels.is-compact .pond-plate i { display: none; }
+.pond-labels.is-compact .pond-plate::after { display: none; }
+.pond-labels.is-compact .pond-plate.is-hover span, .pond-labels.is-compact .pond-plate.is-selected span { display: block; }

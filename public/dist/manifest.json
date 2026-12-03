@@ -20,7 +20,7 @@
     "src": "src/assets/nonthaburi-logo.png"
   },
   "src/auth.css": {
-    "file": "assets/auth-DQ6vkc_I.css",
+    "file": "assets/auth-Q3F74-2E.css",
     "src": "src/auth.css",
     "isEntry": true,
     "name": "auth",
@@ -30,7 +30,7 @@
     ]
   },
   "src/components/pondScene.js": {
-    "file": "assets/pondScene-BCmeadGo.js",
+    "file": "assets/pondScene-Gnxa1CXW.js",
     "name": "pondScene",
     "src": "src/components/pondScene.js",
     "isDynamicEntry": true,
@@ -39,7 +39,7 @@
     ]
   },
   "src/main.js": {
-    "file": "assets/main-CCHoHgvd.js",
+    "file": "assets/main-DTIDrwjK.js",
     "name": "main",
     "src": "src/main.js",
     "isEntry": true,
@@ -47,7 +47,7 @@
       "src/components/pondScene.js"
     ],
     "css": [
-      "assets/auth-DQ6vkc_I.css"
+      "assets/auth-Q3F74-2E.css"
     ],
     "assets": [
       "assets/nonthaburi-logo-BUg5neRh.png",
