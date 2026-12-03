@@ -3,11 +3,11 @@
  * Site plan of the fermentation-pit yard, in scene units (roughly metres; schematic,
  * not to scale). Pure data and arithmetic with no three.js, so it can be unit-tested.
  *
- *            north service road ── drain ── sand beds (row 1)
- *   gate ─ apron   ┌ row 1: pits 1–16, inspection catwalk on the corridor side ┐   east road
- *   office         │ corridor: main inlet header on concrete saddles           │
- *   receiving bay  └ row 2: pits 17–31, catwalk on the corridor side          ┘
- *                  south service road ── drain ── sand beds (row 2)
+ *              north service road ── drain ── sand beds (row 1)
+ *   west road  ┌ row 1: pits 1–16, inspection catwalk on the corridor side ┐  east road
+ *              │ corridor: main inlet header on concrete saddles           │
+ *              └ row 2: pits 17–31, catwalk on the corridor side          ┘
+ *              south service road ── drain ── sand beds (row 2)
  */
 export const Y0 = 0.2;                // top of the concrete yard slab (lawn is y = 0)
 export const PIT = 3.6;               // outer footprint of a pit
@@ -19,13 +19,12 @@ export const FLOOR_Y = Y0 + 0.16;     // top of the pit floor slab
 export const DECK_Y = Y0 + 1.0;       // inspection catwalk deck
 export const PITCH = 4.4;             // centre-to-centre spacing along a row
 export const ROW_Z = { 1: -5.6, 2: 5.6 };
-export const HEADER = { y: Y0 + 0.45, z: 0, r: 0.2, from: -37.4, to: 34.6 };
+export const HEADER = { y: Y0 + 0.45, z: 0, r: 0.2, from: -34.8, to: 34.8 };
 export const BED = { gap: 0.5, depth: 2.8, width: PIT + 0.3, kerb: 0.15, kerbHeight: 0.34 };
 export const DRAIN = { inner: 11.0, outer: 11.45 };     // |z| of the trench drains along the roads
-export const CORE = { left: -36, right: 36.5, half: 11.7 }; // concrete core inside the service roads
-export const YARD = { left: -48, right: 40, half: 15.2 };   // whole paved yard (fence just outside)
-export const GATE = { half: 4 };
-export const BASE = { left: -60, right: 50, half: 23, thickness: 2.4 }; // landscaped site base
+export const CORE = { left: -37, right: 37, half: 11.7 }; // concrete core inside the service roads
+export const YARD = { left: -40.5, right: 40.5, half: 15.2 }; // whole paved yard (fence just outside)
+export const BASE = { left: -50, right: 50, half: 23, thickness: 2.4 }; // landscaped site base
 /** Recorded volume (m³) that fills a pit to its working level; the liquid height scales with it. */
 export const FULL_VOLUME = 15;
 

@@ -158,10 +158,12 @@ export function buildPits(kit, ponds, positions) {
   header.rotateZ(Math.PI / 2);
   header.translate((HEADER.from + HEADER.to) / 2, HEADER.y, HEADER.z);
   bake(header, mats.steel);
-  const cap = new THREE.CylinderGeometry(HEADER.r + 0.05, HEADER.r + 0.05, 0.1, 24);
-  cap.rotateZ(Math.PI / 2);
-  cap.translate(HEADER.to, HEADER.y, HEADER.z);
-  bake(cap, mats.graphite);
+  for (const end of [HEADER.from, HEADER.to]) {
+    const cap = new THREE.CylinderGeometry(HEADER.r + 0.05, HEADER.r + 0.05, 0.1, 24);
+    cap.rotateZ(Math.PI / 2);
+    cap.translate(end, HEADER.y, HEADER.z);
+    bake(cap, mats.graphite);
+  }
   const tee = track(new THREE.SphereGeometry(HEADER.r + 0.06, 16, 12));
   instanced(tee, mats.steel, pits.map(({ x, side }) => place(x + side * riserX, HEADER.y, HEADER.z)));
   const row1 = pits.filter(pit => pit.row === 1).map(pit => pit.x);

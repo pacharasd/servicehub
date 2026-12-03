@@ -175,20 +175,7 @@ export function pondsPage({ ponds = state.ponds, meta = state.meta, selected = s
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#F3F5F2] px-4 py-3 sm:px-5">
           <div>
             <h2 id="pond-3d-title" class="text-base font-bold text-ink">ภาพจำลองบ่อหมัก 3 มิติ</h2>
-            <p class="mt-0.5 text-xs text-muted">แบบจำลอง ไม่ตามมาตราส่วน · ลากเพื่อหมุน คลิกขวาลากเพื่อเลื่อน Ctrl + ล้อเมาส์เพื่อซูม · คลิกบ่อเพื่อดูรายละเอียด</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="pond-views" role="group" aria-label="มุมมองภาพ">
-              <button type="button" data-action="pond-view-reset" data-view="iso" aria-pressed="true">มุมเฉียง</button>
-              <button type="button" data-action="pond-view-top" data-view="top" aria-pressed="false">มุมบน</button>
-              <button type="button" data-action="pond-view-front" data-view="front" aria-pressed="false">มุมหน้า</button>
-              <button type="button" data-action="pond-view-side" data-view="side" aria-pressed="false">มุมข้าง</button>
-            </div>
-            <div class="pond-views pond-zoom" role="group" aria-label="ซูมและรีเซ็ตกล้อง">
-              <button type="button" data-action="pond-zoom-in" aria-label="ซูมเข้า" title="ซูมเข้า">+</button>
-              <button type="button" data-action="pond-zoom-out" aria-label="ซูมออก" title="ซูมออก">−</button>
-              <button type="button" data-action="pond-view-home" title="กลับมุมเริ่มต้น">รีเซ็ต</button>
-            </div>
+            <p class="mt-0.5 text-xs text-muted">มุมมองจากด้านบน ไม่ตามมาตราส่วน · คลิกบ่อเพื่อซูมดูรายละเอียด กดปิดเพื่อกลับมุมบน</p>
           </div>
         </div>
         <div class="pond-stage">
@@ -294,16 +281,6 @@ export function bindPondsPage(root = document) {
       if (submit) submit.disabled = false;
     }
   });
-  const actions = {
-    'pond-view-reset': 'resetView', 'pond-view-top': 'topView', 'pond-view-front': 'frontView', 'pond-view-side': 'sideView',
-    'pond-view-home': 'resetView', 'pond-zoom-in': 'zoomIn', 'pond-zoom-out': 'zoomOut',
-  };
-  // The pressed view button follows the camera: cleared once the visitor orbits freely.
-  const markView = name => root.querySelectorAll('.pond-views [data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === name)));
-  root.querySelectorAll('.pond-views [data-action]').forEach(button => button.addEventListener('click', () => {
-    scene?.[actions[button.dataset.action]]?.();
-  }));
-
   const container = root.querySelector('#pond-scene');
   if (!container) return;
   scene?.dispose();
@@ -315,7 +292,7 @@ export function bindPondsPage(root = document) {
       scene = createPondScene(container, state.ponds, {
         selected: state.selected,
         onSelect: id => select(id, { fromScene: true }),
-        onViewChange: markView,
+        occluder: () => root.querySelector('#pond-detail'),
         tooltip: container.querySelector('[data-pond-tooltip]'),
         describe: pond => `${pond.name} · ${statusOf(pond).label}${pond.status === 'fermenting' ? ` · เหลือ ${pond.days_left} วัน` : ''}${overdueText(pond) ? ` · ${overdueText(pond)}` : ''}${isDrying(pond) ? ` · ลานทรายตาก ${bedOf(pond).drying_days} วัน` : ''}`,
       });

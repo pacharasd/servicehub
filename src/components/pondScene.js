@@ -2,22 +2,21 @@
  * src/components/pondScene.js
  * 3D site model of the septic fermentation-pit yard (31 pits), presented like an
  * architectural visualisation: a landscaped site base, reinforced-concrete pits with
- * real depth, pipework, catwalks, roads, fence, buildings and planting
+ * real depth, pipework, catwalks, service roads, fence and planting
  * (see ./pond3d/site.js, pits.js, landscape.js; layout in ./pond3d/layout.js).
  *
  * Rendering: PBR materials with procedural textures, a warm sun with soft shadows
  * (shadow map drawn once, the site never moves), sky light plus an environment map, and
  * screen-space ambient occlusion (GTAO) for contact shading. Frames are drawn on demand.
  *
- * Camera: perspective, isometric-style view by default; buttons switch to top, front and
- * side views, zoom and reset. Drag orbits, right-drag pans, Ctrl + wheel (or pinch) zooms;
- * a plain wheel keeps scrolling the page.
+ * Camera: locked to a view from straight above (no orbit, pan or zoom). Clicking a pit flies
+ * the camera down to it, framed beside the detail card; closing the card (or Escape, or a
+ * click on empty ground) flies back up to the whole yard.
  *
  * Data: the pits come from the municipality's records (the ponds API); liquid colour and
  * height, sand-bed tint and the number plates all follow each pit's real status.
  */
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -27,21 +26,20 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { pondWaterColor, plateLine, textOn, EMPTY_COLOR } from '../utils/pondColors.js';
 import * as tex from './pond3d/textures.js';
-import { BASE, YARD, PITCH, RIM_Y, pitPositions } from './pond3d/layout.js';
+import { BASE, YARD, CORE, PIT, BED, PITCH, RIM_Y, pitPositions } from './pond3d/layout.js';
 import { buildSite } from './pond3d/site.js';
 import { buildPits } from './pond3d/pits.js';
 import { buildLandscape } from './pond3d/landscape.js';
 
 const deg = THREE.MathUtils.degToRad;
-/** Camera angles per view: azimuth from the front (+z), elevation above the ground. */
+/**
+ * Camera angles: azimuth from the front (+z), elevation above the ground. Always from above;
+ * a tall (portrait) panel turns the yard a quarter turn so the rows run down the screen.
+ */
 const VIEWS = {
-  iso: { az: deg(-22), el: deg(40) },
   top: { az: 0, el: deg(89.6) },
-  front: { az: 0, el: deg(24) },
-  side: { az: deg(-90), el: deg(17) },
-  portrait: { az: deg(-72), el: deg(38) },
+  portrait: { az: deg(90), el: deg(89.6) },
 };
-const LOW_ANGLE = deg(20); // below this, plates would pile up: only hovered / selected ones show
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -131,7 +129,7 @@ function createKit(scene, renderer) {
   return { scene, track, texture, material, place, flatten, merge, rod, bake, instanced, flush, dispose: () => disposables.forEach(item => item.dispose?.()) };
 }
 
-export function createPondScene(container, ponds, { selected = null, onSelect = () => {}, onViewChange = () => {}, tooltip = null, describe = pond => pond.name } = {}) {
+export function createPondScene(container, ponds, { selected = null, onSelect = () => {}, occluder = () => null, tooltip = null, describe = pond => pond.name } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!renderer.getContext()) throw new Error('WebGL unavailable');
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -217,7 +215,6 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     rubber: material({ color: 0x24272a, roughness: 0.85 }),
     paint: material({ color: 0xf1efe6, roughness: 0.7 }),
     lamp: material({ color: 0xd9dcda, metalness: 0.4, roughness: 0.35, emissive: 0xfff3d6, emissiveIntensity: 0.15 }),
-    signPanel: material({ color: 0x1f4a3f, roughness: 0.6 }),
     trunk: material({ color: 0x6b5338, roughness: 1 }),
     leaves: material({ color: 0xffffff, roughness: 0.92 }),
     dropShadow: track(new THREE.MeshBasicMaterial({ map: texture(tex.blobCanvas(), { repeat: 1 }), transparent: true, depthWrite: false })),
@@ -227,12 +224,12 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
 
   // ----- Model -------------------------------------------------------------------------
   const positions = pitPositions(ponds);
-  const siteLabels = buildSite(kit);
+  buildSite(kit);
   const yard = buildPits(kit, ponds, positions);
   buildLandscape(kit);
   kit.flush();
 
-  // Number plates (legend colours), drying-bed chips, row and facility labels.
+  // Number plates (legend colours) and row labels.
   const plates = new Map();
   yard.pits.forEach((pit, index) => {
     const { pond } = pit;
@@ -243,9 +240,8 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     plate.element.style.color = textOn(fillColor);
     // Plates sit on the outer side of each row, so the two rows never collide on screen:
     // row 1's stand above its pits, row 2's hang below.
-    const hangs = pit.side < 0;
-    plate.object.center.set(0.5, hangs ? -0.1 : 1.1);
-    plate.element.classList.add(hangs ? 'pond-plate-down' : 'pond-plate-up');
+    plate.hangs = pit.side < 0;
+    plate.element.classList.add(plate.hangs ? 'pond-plate-down' : 'pond-plate-up');
     plate.element.dataset.pondId = String(pond.id);
     plate.element.addEventListener('pointerenter', event => setHover(index, event));
     plate.element.addEventListener('pointerleave', () => setHover(null));
@@ -256,44 +252,45 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     const rowPits = yard.pits.filter(pit => pit.row === row);
     if (!rowPits.length) continue;
     const last = rowPits[rowPits.length - 1];
-    label('pond-row-label', `แถว ${row}<small>บ่อ ${escapeHtml(rowPits[0].pond.number)}–${escapeHtml(last.pond.number)}</small>`, new THREE.Vector3(YARD.right + 4.5, 0.4, last.z));
+    label('pond-row-label', `แถว ${row}<small>บ่อ ${escapeHtml(rowPits[0].pond.number)}–${escapeHtml(last.pond.number)}</small>`, new THREE.Vector3((CORE.right + YARD.right) / 2, 0.4, last.z));
   }
-  siteLabels.forEach(({ text, position }) => label('pond-site-label', escapeHtml(text), position));
+  // Seen from above, plates stand on the outer side of each row; with the yard turned for a
+  // portrait panel, "outer" is left / right on screen instead of above / below.
+  const orientPlates = portrait => plates.forEach(plate => {
+    if (portrait) plate.object.center.set(plate.hangs ? 1.1 : -0.1, 0.5);
+    else plate.object.center.set(0.5, plate.hangs ? -0.1 : 1.1);
+  });
 
-  // ----- Camera and controls -------------------------------------------------------------
+
+  // ----- Camera: locked overhead, flies down to a pit and back ----------------------------
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 900);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.12;
-  controls.rotateSpeed = 0.55;
-  controls.panSpeed = 0.8;
-  controls.screenSpacePanning = false;
-  controls.minDistance = 12;
-  controls.maxPolarAngle = deg(86);
-  controls.zoomToCursor = true;
-  const coarse = window.matchMedia?.('(pointer: coarse)').matches;
-  if (coarse) {
-    // Touch: one finger keeps scrolling the page; two fingers orbit and pinch-zoom.
-    controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
-    renderer.domElement.style.touchAction = 'pan-y';
-  }
-  // What must stay in frame: the site base (top and cut sides) and the tree line behind the yard.
-  const bounds = [];
-  for (const x of [BASE.left, BASE.right]) for (const y of [-BASE.thickness - 0.16, 0.2]) for (const z of [-BASE.half, BASE.half]) bounds.push(new THREE.Vector3(x, y, z));
-  for (const x of [BASE.left + 3, BASE.right - 3]) bounds.push(new THREE.Vector3(x, 7, -BASE.half + 3));
+  const target = new THREE.Vector3();
+  // The whole yard, fence to fence, with a strip of lawn around it.
+  const yardBounds = [];
+  for (const x of [YARD.left - 1.2, YARD.right + 1.2]) for (const z of [-YARD.half - 1.2, YARD.half + 1.2]) yardBounds.push(new THREE.Vector3(x, 0, z));
+  // One pit up close: its neighbours' near halves, its catwalk and its sand bed.
+  const focusBounds = pit => {
+    const outer = pit.z - pit.side * (PIT / 2 + BED.gap + BED.depth + 0.5);
+    const inner = pit.z + pit.side * (PIT / 2 + 1.5);
+    const points = [];
+    for (const x of [pit.x - PITCH * 1.25, pit.x + PITCH * 1.25]) for (const z of [outer, inner]) points.push(new THREE.Vector3(x, 0, z));
+    return points;
+  };
+  const FULL = { x0: -1, x1: 1, y0: -1, y1: 1 };
   let aspect = 1;
-  let viewName = 'iso';
+  let portrait = null; // set on the first resize
+  let focusIndex = null; // pit the camera is down at; null shows the whole yard
 
   const directionOf = ({ az, el }) => new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
   /**
-   * Orbit centre and distance that frame the site for a camera looking along `view`:
-   * centred on what is actually on screen (not on the plan's centre, which perspective
-   * pushes off-centre), with the orbit centre kept on the ground.
+   * Look-at point and distance that fit `points` into `frame` (a rectangle of the screen
+   * in normalised device coordinates) for a camera looking along `view`. Iterative, so
+   * perspective is accounted for; the look-at point stays on the ground.
    */
   const probe = new THREE.PerspectiveCamera();
-  const fitView = (view, margin = 0.96) => {
+  const fitView = (view, points, frame = FULL, margin = 0.96) => {
     const dir = directionOf(view);
-    const target = center.clone();
+    const look = points.reduce((sum, point) => sum.add(point), new THREE.Vector3()).divideScalar(points.length).setY(0);
     let radius = 150;
     Object.assign(probe, { fov: camera.fov, aspect, near: 0.5, far: 4000 });
     probe.updateProjectionMatrix();
@@ -301,56 +298,68 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     const right = new THREE.Vector3();
     const up = new THREE.Vector3();
     const point = new THREE.Vector3();
+    const frameX = (frame.x0 + frame.x1) / 2;
+    const frameY = (frame.y0 + frame.y1) / 2;
     for (let pass = 0; pass < 6; pass++) {
-      probe.position.copy(target).addScaledVector(dir, radius);
-      probe.lookAt(target);
+      probe.position.copy(look).addScaledVector(dir, radius);
+      probe.lookAt(look);
       probe.updateMatrixWorld();
       let minX = Infinity;
       let maxX = -Infinity;
       let minY = Infinity;
       let maxY = -Infinity;
-      for (const corner of bounds) {
+      for (const corner of points) {
         point.copy(corner).project(probe);
         minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x);
         minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y);
       }
       right.setFromMatrixColumn(probe.matrixWorld, 0);
       up.setFromMatrixColumn(probe.matrixWorld, 1);
-      target.addScaledVector(right, ((minX + maxX) / 2) * radius * tanV * aspect).addScaledVector(up, ((minY + maxY) / 2) * radius * tanV);
-      const slide = target.y / dir.y; // slide along the view ray back down to the ground plane
-      target.addScaledVector(dir, -slide);
+      // Move so the points' centre lands on the frame's centre.
+      look.addScaledVector(right, ((minX + maxX) / 2 - frameX) * radius * tanV * aspect)
+        .addScaledVector(up, ((minY + maxY) / 2 - frameY) * radius * tanV);
+      const slide = look.y / dir.y; // back down the view ray to the ground plane
+      look.addScaledVector(dir, -slide);
       radius += slide;
-      radius *= Math.max((maxX - minX) / 2, (maxY - minY) / 2) / margin;
+      radius *= Math.max((maxX - minX) / (frame.x1 - frame.x0), (maxY - minY) / (frame.y1 - frame.y0)) / margin;
     }
-    return { target, radius };
+    return { target: look, radius };
   };
-  const viewFor = name => {
-    const resolved = name === 'iso' && aspect < 0.9 ? 'portrait' : name;
-    const view = VIEWS[resolved];
-    return { name, ...fitView(view), theta: view.az, phi: Math.PI / 2 - view.el };
+  /** The part of the stage the detail card leaves free, in normalised device coordinates. */
+  const freeFrame = () => {
+    const element = occluder();
+    if (!element || element.hidden) return FULL;
+    const stage = container.getBoundingClientRect();
+    const card = element.getBoundingClientRect();
+    if (!card.width || card.right <= stage.left || card.left >= stage.right || card.bottom <= stage.top || card.top >= stage.bottom) return FULL;
+    const pad = 12;
+    const regions = [
+      { left: card.right + pad, right: stage.right - pad, top: stage.top + pad, bottom: stage.bottom - pad },
+      { left: stage.left + pad, right: card.left - pad, top: stage.top + pad, bottom: stage.bottom - pad },
+      { left: stage.left + pad, right: stage.right - pad, top: stage.top + pad, bottom: card.top - pad },
+      { left: stage.left + pad, right: stage.right - pad, top: card.bottom + pad, bottom: stage.bottom - pad },
+    ];
+    const size = region => Math.min(region.right - region.left, region.bottom - region.top);
+    const best = regions.reduce((a, b) => (size(b) > size(a) ? b : a));
+    if (size(best) < 120) return FULL; // no useful room beside the card: use the whole stage
+    const nx = x => ((x - stage.left) / stage.width) * 2 - 1;
+    const ny = y => 1 - ((y - stage.top) / stage.height) * 2;
+    return { x0: nx(best.left), x1: nx(best.right), y0: ny(best.bottom), y1: ny(best.top) };
+  };
+  const viewFor = () => {
+    const view = VIEWS[portrait ? 'portrait' : 'top'];
+    const pit = focusIndex === null ? null : yard.pits[focusIndex];
+    const fit = pit ? fitView(view, focusBounds(pit), freeFrame(), 0.94) : fitView(view, yardBounds);
+    return { ...fit, theta: view.az, phi: Math.PI / 2 - view.el };
   };
   const current = () => {
-    const spherical = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-    return { target: controls.target.clone(), radius: spherical.radius, theta: spherical.theta, phi: spherical.phi };
+    const spherical = new THREE.Spherical().setFromVector3(camera.position.clone().sub(target));
+    return { target: target.clone(), radius: spherical.radius, theta: spherical.theta, phi: spherical.phi };
   };
-  const apply = ({ target, radius, theta, phi }) => {
-    controls.target.copy(target);
-    camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(new THREE.Spherical(radius, phi, theta)));
-    camera.lookAt(target);
-  };
-  // Keep the orbit centre on the site while panning.
-  const clampTarget = () => {
-    const t = controls.target;
-    const clamped = new THREE.Vector3(
-      THREE.MathUtils.clamp(t.x, YARD.left - 6, YARD.right + 6),
-      THREE.MathUtils.clamp(t.y, -1, 4),
-      THREE.MathUtils.clamp(t.z, -YARD.half - 4, YARD.half + 4),
-    );
-    if (!clamped.equals(t)) {
-      const shift = clamped.clone().sub(t);
-      t.add(shift);
-      camera.position.add(shift);
-    }
+  const apply = ({ target: look, radius, theta, phi }) => {
+    target.copy(look);
+    camera.position.copy(look).add(new THREE.Vector3().setFromSpherical(new THREE.Spherical(radius, phi, theta)));
+    camera.lookAt(look);
   };
 
   // ----- Post-processing: ambient occlusion -----------------------------------------------
@@ -358,8 +367,8 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   let aoPass = null;
   try {
     if (renderer.capabilities.isWebGL2) {
-      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-      composer = new EffectComposer(renderer, target);
+      const renderTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+      composer = new EffectComposer(renderer, renderTarget);
       composer.addPass(new RenderPass(scene, camera));
       aoPass = new GTAOPass(scene, camera, 1, 1);
       aoPass.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 16 });
@@ -379,16 +388,15 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   let disposed = false;
   let keepAliveUntil = 0;
   let tween = null;
-  let lowAngle = false;
   let compact = false;
   const COMPACT_BELOW = 62; // px between neighbouring pits
   const spacingA = new THREE.Vector3();
   const spacingB = new THREE.Vector3();
   const pitSpacingOnScreen = () => {
     const width = container.clientWidth || 1;
-    spacingA.copy(controls.target).setY(RIM_Y).project(camera);
-    spacingB.copy(controls.target).setY(RIM_Y).add(new THREE.Vector3(PITCH, 0, 0)).project(camera);
     const height = container.clientHeight || 1;
+    spacingA.copy(target).setY(RIM_Y).project(camera);
+    spacingB.copy(target).setY(RIM_Y).add(new THREE.Vector3(PITCH, 0, 0)).project(camera);
     return Math.hypot((spacingB.x - spacingA.x) * width / 2, (spacingB.y - spacingA.y) * height / 2);
   };
   const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -409,13 +417,6 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
       });
       if (t >= 1) tween = null;
     }
-    const moving = controls.update();
-    clampTarget();
-    const elevation = Math.PI / 2 - current().phi;
-    if ((elevation < LOW_ANGLE) !== lowAngle) {
-      lowAngle = elevation < LOW_ANGLE;
-      labels.domElement.classList.toggle('is-low-angle', lowAngle);
-    }
     // Plates shrink to the pit number when pits are small on screen, so neighbours never overlap.
     const spacing = pitSpacingOnScreen();
     if ((spacing < COMPACT_BELOW) !== compact) {
@@ -424,7 +425,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     }
     if (composer) composer.render(); else renderer.render(scene, camera);
     labels.render(scene, camera);
-    if (tween || moving || now < keepAliveUntil) frame = requestAnimationFrame(tick);
+    if (tween || now < keepAliveUntil) frame = requestAnimationFrame(tick);
   };
   const requestRender = (keepAlive = 0) => {
     keepAliveUntil = Math.max(keepAliveUntil, performance.now() + keepAlive);
@@ -432,7 +433,6 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   };
 
   const flyTo = (to, duration = 900) => {
-    if (to.name) viewName = to.name;
     if (prefersReducedMotion() || duration === 0) {
       tween = null;
       apply(to);
@@ -443,7 +443,6 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     requestRender(200);
   };
 
-  let userMoved = false;
   const resize = () => {
     const width = container.clientWidth || 1;
     const height = container.clientHeight || 1;
@@ -454,13 +453,18 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     aspect = width / height;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    controls.maxDistance = Math.max(...['iso', 'top', 'front', 'side'].map(name => fitView(VIEWS[name]).radius)) * 1.5;
-    // Until the visitor moves the camera, keep the site framed to the panel's size.
-    if (!userMoved && !tween) apply(viewFor(viewName));
+    if ((aspect < 0.9) !== portrait) {
+      portrait = aspect < 0.9;
+      orientPlates(portrait);
+    }
+    // Keep whatever is shown (the yard or one pit) framed to the panel's new size.
+    const view = viewFor();
+    if (tween) tween.to = { ...view, theta: shortestAngle(tween.from.theta, view.theta) };
+    else apply(view);
     requestRender();
   };
 
-  // ----- Hover, picking, wheel ------------------------------------------------------------
+  // ----- Hover and picking ----------------------------------------------------------------
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let hovered = null;
@@ -493,7 +497,6 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   let pendingMove = null;
   let hoverFrame = 0;
   const onPointerMove = event => {
-    if (downAt) return;
     pendingMove = event;
     if (hoverFrame) return;
     hoverFrame = requestAnimationFrame(() => {
@@ -503,44 +506,25 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   };
   const onPointerLeave = () => setHover(null);
   const onPointerDown = event => { downAt = { x: event.clientX, y: event.clientY }; };
+  const back = () => { api.select(null); onSelect(null); };
   const onPointerUp = event => {
     const start = downAt;
     downAt = null;
-    if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5 || event.button !== 0) return;
+    if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8 || event.button !== 0) return;
     const index = pick(event);
     if (index !== null) { api.select(yard.pits[index].pond.id); onSelect(yard.pits[index].pond.id); }
+    else if (focusIndex !== null) back(); // a click on open ground goes back up to the yard
   };
-  // A plain wheel scrolls the page; Ctrl / ⌘ + wheel (and trackpad pinch) zooms the model.
-  const hint = document.createElement('div');
-  hint.className = 'pond-scene-hint';
-  hint.textContent = 'กด Ctrl ค้างไว้แล้วเลื่อนล้อเมาส์เพื่อซูม';
-  hint.setAttribute('aria-hidden', 'true');
-  container.append(hint);
-  let hintTimer = 0;
-  let hintShownAt = -Infinity;
-  const onWheelCapture = event => {
-    if (event.ctrlKey || event.metaKey) return;
-    event.stopPropagation();
-    // Remind at most every 20 s, so scrolling the page past the model is not noisy.
-    if (performance.now() - hintShownAt < 20000) return;
-    hintShownAt = performance.now();
-    hint.classList.add('is-visible');
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => hint.classList.remove('is-visible'), 1400);
+  const onKeyDown = event => {
+    if (event.key !== 'Escape' || focusIndex === null || event.defaultPrevented) return;
+    if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog')) return;
+    back();
   };
-  container.addEventListener('wheel', onWheelCapture, { capture: true });
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerleave', onPointerLeave);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
-  controls.addEventListener('start', () => {
-    userMoved = true;
-    tween = null;
-    if (tooltip) tooltip.hidden = true;
-    onViewChange(null);
-    requestRender(1200);
-  });
-  controls.addEventListener('change', () => requestRender(250));
+  document.addEventListener('keydown', onKeyDown);
 
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
@@ -548,30 +532,30 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   detachWatcher.observe(document.body, { childList: true, subtree: true });
 
   // ----- Public API ------------------------------------------------------------------------
-  const goTo = name => { userMoved = false; flyTo(viewFor(name)); onViewChange(name); };
-  const zoomBy = factor => {
-    const view = current();
-    view.radius = THREE.MathUtils.clamp(view.radius * factor, controls.minDistance, controls.maxDistance);
-    userMoved = true;
-    flyTo(view, 450);
+  let focusFrame = 0;
+  const highlight = id => {
+    if (tooltip) tooltip.hidden = true;
+    if (selectedIndex !== null) plates.get(selectedIndex)?.element.classList.remove('is-selected');
+    const index = yard.indexOf(id);
+    selectedIndex = index >= 0 ? index : null;
+    if (selectedIndex !== null) plates.get(selectedIndex)?.element.classList.add('is-selected');
+    yard.setSelected(selectedIndex);
+    focusIndex = selectedIndex;
   };
   const api = {
+    /** Select a pit and fly down to it; null flies back up to the whole yard. */
     select(id) {
-      if (tooltip) tooltip.hidden = true;
-      if (selectedIndex !== null) plates.get(selectedIndex)?.element.classList.remove('is-selected');
-      const index = yard.indexOf(id);
-      selectedIndex = index >= 0 ? index : null;
-      if (selectedIndex !== null) plates.get(selectedIndex)?.element.classList.add('is-selected');
-      yard.setSelected(selectedIndex);
+      highlight(id);
+      // Wait a frame: the page shows (or hides) the detail card first, and the camera
+      // frames the pit in the room the card leaves.
+      if (focusFrame) cancelAnimationFrame(focusFrame);
+      focusFrame = requestAnimationFrame(() => {
+        focusFrame = 0;
+        if (!disposed) flyTo(viewFor());
+      });
       requestRender();
     },
-    resetView: () => goTo('iso'),
-    topView: () => goTo('top'),
-    frontView: () => goTo('front'),
-    sideView: () => goTo('side'),
-    zoomIn: () => zoomBy(0.7),
-    zoomOut: () => zoomBy(1.4),
-    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pits: yard.pits.length, ao: Boolean(aoPass) }; },
+    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pits: yard.pits.length, ao: Boolean(aoPass), focus: focusIndex }; },
     dispose,
   };
 
@@ -580,15 +564,14 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     disposed = true;
     if (frame) cancelAnimationFrame(frame);
     if (hoverFrame) cancelAnimationFrame(hoverFrame);
-    clearTimeout(hintTimer);
+    if (focusFrame) cancelAnimationFrame(focusFrame);
     resizeObserver.disconnect();
     detachWatcher.disconnect();
-    container.removeEventListener('wheel', onWheelCapture, { capture: true });
     renderer.domElement.removeEventListener('pointermove', onPointerMove);
     renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     renderer.domElement.removeEventListener('pointerup', onPointerUp);
-    controls.dispose();
+    document.removeEventListener('keydown', onKeyDown);
     aoPass?.dispose?.();
     composer?.dispose();
     kit.dispose();
@@ -596,12 +579,11 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     renderer.forceContextLoss?.();
     renderer.domElement.remove();
     labels.domElement.remove();
-    hint.remove();
   }
 
+  // Opened with a pit already selected (e.g. after saving from its card): start down at it.
+  if (selected !== null) highlight(selected);
   resize();
-  apply(viewFor('iso'));
-  if (selected !== null) api.select(selected);
   requestRender();
   return api;
 }

@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { YARD, GATE, BASE } from './layout.js';
+import { YARD, BASE } from './layout.js';
 import { seeded } from './textures.js';
 
 /** A smooth canopy: three overlapping lumpy spheres. */
@@ -48,11 +48,9 @@ export function buildLandscape(kit) {
   // Back belt: two staggered lines of tall trees.
   for (let x = BASE.left + 2.5; x < BASE.right - 2; x += 3.6 + rand() * 1.6) plant(x, -fenceZ - 2.6 - rand() * 1.2, 1.5 + rand() * 0.5);
   for (let x = BASE.left + 4.5; x < BASE.right - 3; x += 5 + rand() * 2) plant(x, -BASE.half + 2.2 + rand() * 0.8, 1.3 + rand() * 0.4);
-  // East end cluster.
+  // Clusters at both ends.
   for (let z = -fenceZ + 2; z < fenceZ; z += 3.4 + rand() * 1.4) plant(YARD.right + 4.2 + rand() * 3.5, z, 1.2 + rand() * 0.45);
-  // West end, clear of the access road and the sign.
-  for (let z = -BASE.half + 3; z < -GATE.half - 2; z += 3.6 + rand() * 1.2) plant(BASE.left + 2.5 + rand() * 6, z, 1.15 + rand() * 0.4);
-  for (let z = GATE.half + 7; z < BASE.half - 2; z += 3.8) plant(BASE.left + 2.6 + rand() * 4, z, 1.0 + rand() * 0.3);
+  for (let z = -fenceZ + 2; z < fenceZ; z += 3.4 + rand() * 1.4) plant(YARD.left - 4.2 - rand() * 3.5, z, 1.2 + rand() * 0.45);
   // Front: a few small trees only.
   for (let x = BASE.left + 14; x < BASE.right - 4; x += 13 + rand() * 6) plant(x, fenceZ + 4.6 + rand() * 1.6, 0.85 + rand() * 0.2);
 
@@ -64,7 +62,7 @@ export function buildLandscape(kit) {
     colors: trees.map((_, index) => new THREE.Color(LEAVES[index % LEAVES.length])),
   });
 
-  // Shrubs along the fence (both long sides) and around the control building.
+  // Shrubs along the fence (both long sides) and a strip past the east end.
   const shrubs = [];
   for (const side of [-1, 1]) {
     for (let x = YARD.left + 2; x < YARD.right; x += 1.5 + rand() * 1.8) {

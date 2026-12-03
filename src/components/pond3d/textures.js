@@ -264,21 +264,3 @@ export const blobCanvas = () => canvas(128, 128, (ctx, w, h) => {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 });
-
-/** Project sign at the gate. */
-export const signCanvas = (title, subtitle) => canvas(1024, 288, (ctx, w, h) => {
-  ctx.fillStyle = '#1f4a3f';
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#c9a54a';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(18, 18, w - 36, h - 36);
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const font = '"IBM Plex Sans Thai", "Sarabun", "Leelawadee UI", sans-serif';
-  ctx.font = `700 84px ${font}`;
-  ctx.fillText(title, w / 2, h * 0.42);
-  ctx.font = `400 40px ${font}`;
-  ctx.fillStyle = '#e6dcc0';
-  ctx.fillText(subtitle, w / 2, h * 0.74);
-});
