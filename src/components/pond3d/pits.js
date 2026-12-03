@@ -286,7 +286,7 @@ export function buildPits(kit, ponds, positions) {
     indexOf: id => pits.findIndex(pit => pit.pond.id === id),
     setHover(index) { state.hover = index; paint(); },
     setSelected(index) { state.selected = index; paint(); },
-    /** Where a pit's number plate is pinned: the coping on the row's outer side. */
-    plateAnchor: ({ x, z, side }) => new THREE.Vector3(x, RIM_Y, z - side * PIT / 2),
+    /** Where a pit's number plate is pinned: the coping on the corridor side (the sand bed stays clear). */
+    plateAnchor: ({ x, z, side }) => new THREE.Vector3(x, RIM_Y, z + side * PIT / 2),
   };
 }

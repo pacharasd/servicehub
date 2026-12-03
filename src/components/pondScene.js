@@ -234,13 +234,14 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   yard.pits.forEach((pit, index) => {
     const { pond } = pit;
     const fillColor = pondWaterColor(pond) || EMPTY_COLOR;
-    const drying = pond.bed?.status === 'drying' ? `<i>ตาก ${escapeHtml(pond.bed.drying_days)} วัน</i>` : '';
+    // Drying days only on a pit that holds sludge; an empty pit's plate just says it is empty.
+    const drying = pond.bed?.status === 'drying' && pond.status !== 'empty' ? `<i>ตาก ${escapeHtml(pond.bed.drying_days)} วัน</i>` : '';
     const plate = label(`pond-plate pond-plate-${escapeHtml(pond.status)}`, `<b>${escapeHtml(pond.number)}</b><span>${escapeHtml(plateLine(pond))}</span>${drying}`, yard.plateAnchor(pit));
     plate.element.style.backgroundColor = fillColor;
     plate.element.style.color = textOn(fillColor);
-    // Plates sit on the outer side of each row, so the two rows never collide on screen:
-    // row 1's stand above its pits, row 2's hang below.
-    plate.hangs = pit.side < 0;
+    // Plates sit in the corridor between the rows, clear of the sand beds outside:
+    // row 1's hang below its pits, row 2's stand above.
+    plate.hangs = pit.side > 0;
     plate.element.classList.add(plate.hangs ? 'pond-plate-down' : 'pond-plate-up');
     plate.element.dataset.pondId = String(pond.id);
     plate.element.addEventListener('pointerenter', event => setHover(index, event));
@@ -254,10 +255,11 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
     const last = rowPits[rowPits.length - 1];
     label('pond-row-label', `แถว ${row}<small>บ่อ ${escapeHtml(rowPits[0].pond.number)}–${escapeHtml(last.pond.number)}</small>`, new THREE.Vector3((CORE.right + YARD.right) / 2, 0.4, last.z));
   }
-  // Seen from above, plates stand on the outer side of each row; with the yard turned for a
-  // portrait panel, "outer" is left / right on screen instead of above / below.
+  // Seen from above, plates point into the corridor; with the yard turned for a portrait
+  // panel, the corridor runs down the middle and is narrow on a phone, so each plate
+  // straddles its pit's edge (a little over the pit, mostly in the corridor).
   const orientPlates = portrait => plates.forEach(plate => {
-    if (portrait) plate.object.center.set(plate.hangs ? 1.1 : -0.1, 0.5);
+    if (portrait) plate.object.center.set(plate.hangs ? 0.6 : 0.4, 0.5);
     else plate.object.center.set(0.5, plate.hangs ? -0.1 : 1.1);
   });
 
@@ -271,7 +273,7 @@ export function createPondScene(container, ponds, { selected = null, onSelect = 
   // One pit up close: its neighbours' near halves, its catwalk and its sand bed.
   const focusBounds = pit => {
     const outer = pit.z - pit.side * (PIT / 2 + BED.gap + BED.depth + 0.5);
-    const inner = pit.z + pit.side * (PIT / 2 + 1.5);
+    const inner = pit.z + pit.side * (PIT / 2 + 2.4); // the plate hangs into the corridor
     const points = [];
     for (const x of [pit.x - PITCH * 1.25, pit.x + PITCH * 1.25]) for (const z of [outer, inner]) points.push(new THREE.Vector3(x, 0, z));
     return points;
